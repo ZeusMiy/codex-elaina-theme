@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>晴风与星旅 · 伊蕾娜</title>
+  <link rel="stylesheet" href="src/wallpaper.css">
+  <link rel="stylesheet" href="preview.css">
+  <script defer src="src/config.js"></script>
+  <script defer src="src/wind.js"></script>
+  <script defer src="src/face.js"></script>
+  <script defer src="src/conductor.js"></script>
+  <script defer src="src/serenade.js"></script>
+  <script defer src="src/character.js"></script>
+  <script defer src="src/sky.js"></script>
+  <script defer src="src/particles.js"></script>
+  <script defer src="src/lighting.js"></script>
+  <script defer src="src/wallpaper.js"></script>
+  <script defer src="preview.js"></script>
+</head>
+<body>
+  <main id="wallpaper" aria-label="伊蕾娜动态壁纸"></main>
+  <section id="panel" aria-label="壁纸控制">
+    <header>
+      <button id="song" title="星之小调 · 点击播放或停止（有声）" aria-label="星之小调（有声）" aria-pressed="false" disabled>
+      <svg class="emblem" viewBox="0 0 32 32" aria-hidden="true">
+        <circle cx="16" cy="16" r="11" stroke-dasharray="14 3.28"/>
+        <path d="M16 1 19 13 30 16 19 19 16 31 13 19 2 16 13 13Z" fill="currentColor" stroke="none"/>
+        <path d="M8 8 24 24 M8 24 24 8"/>
+      </svg>
+      </button>
+      <h1>晴风与星旅</h1>
+      <button id="pause" aria-label="暂停动画" title="暂停动画">
+        <svg viewBox="0 0 24 24"><path d="M8 5V19 M16 5V19"/></svg>
+      </button>
+      <button id="collapse" aria-label="折叠控制条" aria-controls="controls" aria-expanded="true">
+        <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+    </header>
+    <div id="controls">
+      <div class="tabs" id="scene" role="group" aria-label="时间光照">
+        <button data-value="day" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>晴昼</button>
+        <button data-value="dusk" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 16h20M6 20h12M6 16a6 6 0 0 1 12 0M12 4v3M3 7l2 2m16-2-2 2"/></svg>暮金</button>
+        <button data-value="night" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11ZM18 3v6m-3-3h6"/></svg>星夜</button>
+      </div>
+      <div class="tabs" id="state" role="group" aria-label="Codex 状态">
+        <button data-value="idle" aria-pressed="true">空闲</button>
+        <button data-value="typing" aria-pressed="false">输入</button>
+        <button data-value="generating" aria-pressed="false">生成中</button>
+        <button data-value="done" aria-pressed="false">完成</button>
+      </div>
+      <button id="film" aria-pressed="false" disabled>
+        <svg viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z"/></svg>
+        <span>试看挥杖 · 有声</span><small>1080p / 5s</small>
+      </button>
+      <footer>
+        <button id="gust"><svg viewBox="0 0 24 24"><path d="M3 8h10a3 3 0 1 0-3-3M1 12h18a3 3 0 1 0-3-3M4 16h10a3 3 0 1 1-3 3"/></svg>吹一阵风</button>
+        <label title="模拟 Codex 左侧聊天阅读遮罩"><input type="checkbox" id="reading">阅读遮罩</label>
+        <label title="显示原画锚点并暂停动态"><input type="checkbox" id="debug">锚点</label>
+      </footer>
+    </div>
+    <p id="notice" role="status" hidden></p>
+  </section>
+</body>
+</html>

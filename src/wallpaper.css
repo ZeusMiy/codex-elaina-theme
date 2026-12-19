@@ -1,0 +1,48 @@
+.ew-root, .ew-root * { pointer-events: none !important; user-select: none; }
+.ew-root { position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: #cedbf0; }
+.ew-root .ew-art, .ew-root canvas { position: absolute; display: block; }
+.ew-root .ew-art > *, .ew-root .ew-effects, .ew-root .ew-wash {
+  position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+}
+.ew-root .ew-image { display: block; object-fit: fill; }
+.ew-root .ew-completion {
+  display: block; object-fit: cover; object-position: 50% 50%;
+  opacity: 0; transition: opacity 260ms ease;
+}
+.ew-root .ew-effects { transition: opacity 220ms ease; }
+.ew-root.ew-playing .ew-completion { opacity: 1; }
+.ew-root.ew-playing .ew-effects { opacity: 0; }
+.ew-root .ew-patches[hidden] { display: none !important; }
+.ew-root .ew-patches canvas { max-width: none; max-height: none; }
+.ew-root .ew-dusk, .ew-root .ew-night, .ew-root .ew-sun { opacity: 0; }
+.ew-root .ew-dusk {
+  background:
+    radial-gradient(ellipse 50% 65% at 91% 46%, #ffeeb362, transparent 82%),
+    linear-gradient(170deg, #734d9861, #ff935244 36%, #ffbd522e 52%, #7328425c);
+}
+.ew-root .ew-night {
+  background:
+    radial-gradient(ellipse 35% 54% at 70% 28%, #8ea0ff0a, #1519513a),
+    linear-gradient(169deg, #071743f5, #253970ad 29%, #42397183 53%, #141943da);
+  mask-image: radial-gradient(ellipse 22% 49% at 69% 35%, #0008, #000e 79%, black);
+}
+.ew-root .ew-sun {
+  inset: -2%; width: 104%; height: 104%;
+  background:
+    radial-gradient(ellipse 37% 60% at 97% 21%, #fff7cb93, transparent 90%),
+    linear-gradient(128deg, transparent 48%, #fff7d824 50%, transparent 51.3%,
+      transparent 55%, #fff9d635 58%, transparent 61%, #ffefbd1f 65%, transparent 67%);
+  mask-image: radial-gradient(ellipse 55% 93% at 98% 6%, black, transparent);
+}
+.ew-root.ew-reading .ew-wash {
+  background: linear-gradient(90deg, #f7f7fcf5, #f9f9fde3 28%, #f6f7fc9e 48%, transparent 72%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ew-root .ew-completion { display: none; }
+  .ew-root .ew-patches { display: none !important; }
+}
+@media (prefers-color-scheme: dark) {
+  .ew-root.ew-reading .ew-wash {
+    background: linear-gradient(90deg, #161827f5, #181c2ce6 30%, #171b2eaa 48%, transparent 72%);
+  }
+}

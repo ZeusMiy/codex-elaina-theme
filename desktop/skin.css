@@ -1,0 +1,190 @@
+/* Only the current Codex conversation pane; leave editors, popovers and other tabs alone. */
+[data-ew-pane] { isolation: isolate; }
+[data-ew-pane][data-ew-relative] { position: relative; }
+[data-ew-pane] :is([data-turn-key], [data-turn-transcript]) {
+  text-shadow: 0 0 3px var(--color-surface, Canvas), 0 1px 5px var(--color-surface, Canvas);
+}
+[data-ew-pane] :is(pre, code, button, [contenteditable]) { text-shadow: none; }
+
+/*
+ * The wallpaper belongs to the workspace, not only to the conversation pane.
+ * Codex keeps the leading navigation and the optional summary panel as
+ * siblings of the main pane.  Mounting the same wall once on this common
+ * shell prevents a second character from appearing in either sidebar.
+ */
+[data-ew-shell] {
+  isolation: isolate;
+  background-color: transparent !important;
+  background-image: none !important;
+  background: transparent !important;
+}
+[data-ew-shell][data-ew-shell-relative] { position: relative; }
+[data-ew-shell][data-ew-root] { min-height: 100vh; }
+[data-ew-shell][data-ew-body] {
+  position: relative !important;
+  min-height: 100vh !important;
+  overflow: hidden;
+}
+[data-ew-shell] > #ew-wall,
+[data-ew-pane] > #ew-wall {
+  position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100vh !important;
+  overflow: hidden; z-index: 0 !important;
+  pointer-events: none; user-select: none; border-radius: inherit;
+}
+[data-ew-shell] > :not(#ew-wall) { position: relative; z-index: 1; }
+[data-ew-shell] > #root,
+[data-ew-shell] > [data-app-shell-frame],
+[data-ew-shell] > [data-app-shell-workspace-row],
+[data-ew-shell] .dashboard-data-root,
+[data-ew-shell] .dashboard-data-surface {
+  background: transparent !important;
+}
+
+/* Structural shell surfaces only.  Menus and dialogs keep their own opaque
+ * surfaces.  The visible right workspace panel is intentionally cleared too
+ * so it does not remain a solid white block over the wallpaper. */
+[data-ew-shell] :is(
+    [data-app-shell-surface-backing],
+    [data-app-shell-frame],
+    [data-app-shell-workspace],
+    [data-app-shell-workspace-row],
+    [data-app-shell-workspace-layout],
+    [data-app-shell-page-surface],
+    [data-app-shell-main-surface],
+    [data-app-shell-main-pane],
+    [data-app-shell-pane-content-viewport],
+    [data-app-shell-leading-sidebar],
+    [data-app-shell-page-sidebar],
+    [data-app-shell-focus-area="right-panel"],
+    [data-summary-panel-variant],
+    [data-sidebar-navigation-root],
+    #app-shell-sidebar,
+    .dashboard-data-root,
+    .dashboard-data-surface,
+    [data-app-shell-page-header],
+    [data-app-shell-header-toolbar],
+    [data-app-shell-header-slot],
+    [data-app-shell-titlebar-strip]
+  ) {
+  background-color: transparent !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+}
+
+/* Geometry-based fallback set by host.js for a wide, shallow top surface
+ * whose Codex build has no stable data attribute. */
+[data-ew-shell] [data-ew-top-clear] {
+  background-color: transparent !important;
+  background-image: none !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  border: 0 !important;
+  filter: none !important;
+}
+
+/* The right panel can contain a nested file preview/editor surface that does
+ * not carry a stable app-shell marker.  Clear the known surface classes, and
+ * use the geometry marker from host.js for the remaining build variants. */
+[data-ew-shell] :is([data-app-shell-focus-area="right-panel"], [data-app-shell-page-sidebar]) :is(
+    [data-app-shell-surface-backing],
+    [data-app-shell-page-surface],
+    [data-app-shell-main-surface],
+    [data-app-shell-pane-content-viewport],
+    [data-summary-panel-variant],
+    [class*="bg-surface"],
+    [class*="bg-token-main-surface"],
+    [class*="bg-white"]
+  ),
+[data-ew-shell] [data-ew-right-clear] {
+  background-color: transparent !important;
+  background-image: none !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  filter: none !important;
+}
+
+/* Keep the two utility columns legible without hiding the art. */
+[data-ew-shell] :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar], .app-shell-left-panel) {
+  background-color: color-mix(in srgb, var(--color-surface, Canvas) 12%, transparent) !important;
+  -webkit-backdrop-filter: blur(2px) saturate(104%);
+  backdrop-filter: blur(2px) saturate(104%);
+}
+[data-ew-shell] [data-app-shell-focus-area="right-panel"] {
+  background-color: color-mix(in srgb, var(--color-surface, Canvas) 18%, transparent) !important;
+  -webkit-backdrop-filter: blur(3px) saturate(104%);
+  backdrop-filter: blur(3px) saturate(104%);
+}
+[data-ew-shell] :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar],
+    [data-app-shell-focus-area="right-panel"]) :is(a, button, [role="button"], [data-sidebar-navigation-root]) {
+  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-surface, Canvas) 88%, transparent);
+}
+
+/* The top bar should be clear, not a frosted glass strip. */
+[data-ew-shell] :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
+    [data-app-shell-inline-titlebar], [data-app-shell-page-header],
+    [data-app-shell-header-toolbar], [data-app-shell-header-slot],
+    [data-app-shell-titlebar-strip]) {
+  background-color: transparent !important;
+  background-image: none !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+/* Some Codex builds do not put a data marker on the inner page-header
+ * surface.  Match only the translucent header utility classes, not ordinary
+ * message cards, so the white strip above the conversation disappears while
+ * dialogs and editors retain their own surfaces. */
+[data-ew-shell] :is(
+    [class*="bg-surface/80"],
+    [class*="bg-surface\\/80"],
+    [class*="backdrop-blur-xl"]
+  ) {
+  background-color: transparent !important;
+  background-image: none !important;
+  background: transparent !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+[data-ew-shell] :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
+    [data-app-shell-inline-titlebar], [data-app-shell-page-header],
+    [data-app-shell-header-toolbar], [data-app-shell-header-slot],
+    [data-app-shell-titlebar-strip]) :is(
+      [data-app-shell-surface-backing], [class*="backdrop"], [class*="bg-surface"],
+      [class*="surface"], [class*="shadow"], [style*="backdrop-filter"]
+    ) {
+  background: transparent !important;
+  background-image: none !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  box-shadow: none !important;
+  filter: none !important;
+}
+
+[data-ew-pane] :is([data-app-shell-pane-content-viewport], [data-app-shell-active-page="true"],
+    [data-turn-key], [data-thread-scroll-footer]),
+[data-ew-pane] :is(.bg-surface,.bg-token-main-surface-primary):has([data-turn-key], [data-composer-input]) {
+  background-color: transparent !important;
+}
+[data-ew-pane] [data-composer-surface-variant]:not([hidden]) {
+  background-color: color-mix(in srgb, var(--color-surface, Canvas) 88%, transparent) !important;
+  backdrop-filter: blur(18px);
+  box-shadow: 0 5px 24px #20294214, inset 0 0 0 1px #9f8ab633;
+}
+[data-ew-pane] [data-user-message-bubble] {
+  background-color: color-mix(in srgb, var(--color-surface, Canvas) 87%, #ab91d7) !important;
+}
+[data-ew-pane] [data-turn-key] :is(pre, [role=table]) {
+  background-color: color-mix(in srgb, var(--color-surface, Canvas) 95%, transparent);
+}

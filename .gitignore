@@ -1,0 +1,13 @@
+desktop/last-run.txt
+demo/
+dist/
+node_modules/
+.env
+.env.*
+*.log
+*.zip
+*.lnk
+*.tmp
+*.bak
+Thumbs.db
+.DS_Store
