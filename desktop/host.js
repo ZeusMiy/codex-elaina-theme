@@ -87,21 +87,7 @@
     host.setAttribute('aria-hidden','true');
     const root = host.attachShadow({ mode: 'open' });
     const css = document.createElement('style');
-    css.textContent = wallpaperCSS + `
-      /* Keep the artwork readable in a live conversation.  The previous
-       * chat values put a 70%+ white wash over the wall, which looked like
-       * blur even though the source image itself was still sharp. */
-      :host { --wash: 249 249 255; --normal: .22; --film: .14; }
-      :host([data-dark]) { --wash: 19 21 34; --normal: .34; --film: .26; }
-      :host([data-chat]) { --normal: .36; --film: .20; }
-      :host([data-chat][data-dark]) { --normal: .48; --film: .33; }
-      .ew-wash {
-        background: linear-gradient(96deg, rgb(var(--wash)) 0%, rgb(var(--wash) / .94) 32%,
-          rgb(var(--wash) / .54) 66%, rgb(var(--wash) / .32) 100%);
-        opacity: var(--normal); transition: opacity .45s;
-      }
-      .ew-playing .ew-wash { opacity: var(--film); }
-    `;
+    css.textContent = wallpaperCSS;
     root.append(css);
     const wall = window.ElainaWallpaper.mount(root, {
       src: image, videoSrc: video, cancelOnHide: true,
@@ -111,22 +97,103 @@
       }
     });
     let pane, shell, page, pending, cancelled = false, lastFinished, timer, disabled = false, destroyed = false;
-    let sceneTimer = null, autoScene = true;
+    // Streaming turns can emit many small DOM mutations.  A 200 ms scan is
+    // still quick enough for state changes, while avoiding needless global
+    // selector walks when Codex is actively rendering text.
+    const scanDelay = 200;
+    // Start from the local clock, then let Alt+Shift+T advance through the
+    // three artwork scenes.  Manual selection is sticky for this window so
+    // system light/dark changes cannot collapse every scene back to daytime.
+    let sceneTimer = null, sceneMode = 'auto', manualScene = null;
+    const sceneOrder = ['day', 'dusk', 'night'];
     let topClearTimer = null;
+    const railSelector = [
+      '[data-app-shell-leading-sidebar]', '[data-app-shell-page-sidebar]',
+      '[data-app-shell-focus-area="right-panel"]', '[data-sidebar-navigation-root]',
+      '#app-shell-sidebar', '.app-shell-left-panel'
+    ].join(',');
+    let railGeometryObserver = null, railStateObserver = null;
+    let observedRails = [], railResumeTimer = null;
     const dark = matchMedia('(prefers-color-scheme: dark)');
+    function interfaceIsDark() {
+      const html = document.documentElement;
+      const body = document.body;
+      const nodes = [html, body].filter(Boolean);
+      const values = nodes.flatMap(node => [
+        ...node.classList,
+        node.dataset.theme, node.dataset.colorScheme, node.dataset.colorMode,
+        node.getAttribute('data-theme'), node.getAttribute('data-color-scheme'),
+        node.getAttribute('data-color-mode'), node.getAttribute('data-mode')
+      ]).filter(Boolean).join(' ');
+      const scheme = getComputedStyle(html).colorScheme || '';
+      const meta = document.querySelector('meta[name="color-scheme"]')?.content || '';
+      if (/\b(dark|night)\b/i.test(values) || /\bdark\b/i.test(scheme + ' ' + meta)) return true;
+      if (/\b(light|day)\b/i.test(values) || /\blight\b/i.test(scheme + ' ' + meta)) return false;
+      return dark.matches;
+    }
     function light() {
       clearTimeout(sceneTimer);
       if (destroyed || disabled || document.hidden || !pane) return;
-      const html = document.documentElement;
-      const night = html.classList.contains('dark') || html.dataset.theme === 'dark' ||
-        (!html.classList.contains('light') && html.dataset.theme !== 'light' && dark.matches);
+      const night = interfaceIsDark();
       host.toggleAttribute('data-dark', night);
-      const clock = autoScene ? clockAt(new Date()) : null;
-      const scene = clock ? clock.scene : (night ? 'night' : 'day');
-      host.dataset.clockScene = autoScene ? 'auto' : 'system';
+      const clock = clockAt(new Date());
+      const scene = sceneMode === 'manual' && manualScene ? manualScene : clock.scene;
+      host.dataset.clockScene = sceneMode;
+      host.dataset.interfaceTheme = night ? 'dark' : 'light';
       host.dataset.scene = scene;
+      // Mirror the scene on the shell so the skin can use a plain attribute
+      // selector instead of repeatedly evaluating a relational :has() query
+      // across Codex's live, streaming DOM.
+      if (shell) {
+        shell.dataset.ewScene = scene;
+        shell.dataset.ewInterfaceTheme = night ? 'dark' : 'light';
+      }
       wall.setScene(scene);
-      if (clock) sceneTimer = setTimeout(light, clock.delay + 50);
+      if (sceneMode === 'auto') sceneTimer = setTimeout(light, clock.delay + 50);
+    }
+    function pauseForRailChange() {
+      if (destroyed || disabled || document.hidden) return;
+      if (railResumeTimer == null) wall.pause();
+      clearTimeout(railResumeTimer);
+      railResumeTimer = setTimeout(() => {
+        railResumeTimer = null;
+        if (!destroyed && !disabled && !document.hidden) wall.resume();
+      }, 220);
+    }
+    function stopRailObservers(clearResume = true) {
+      railGeometryObserver?.disconnect();
+      railStateObserver?.disconnect();
+      railGeometryObserver = null;
+      railStateObserver = null;
+      observedRails = [];
+      if (clearResume) {
+        clearTimeout(railResumeTimer);
+        railResumeTimer = null;
+      }
+    }
+    function observeRails() {
+      if (!shell) return;
+      // The main pane is included because some builds animate the content
+      // column while the sidebar itself stays fixed or uses a transform.
+      const next = [pane, ...Array.from(shell.querySelectorAll(railSelector))]
+        .filter((node, index, all) => node && all.indexOf(node) === index);
+      if (next.length === observedRails.length && next.every((node, i) => node === observedRails[i])) return;
+      stopRailObservers(false);
+      observedRails = next;
+      if (!next.length) return;
+      railGeometryObserver = new ResizeObserver(entries => {
+        if (entries.length) pauseForRailChange();
+      });
+      railStateObserver = new MutationObserver(records => {
+        if (records.length) pauseForRailChange();
+      });
+      for (const rail of next) {
+        railGeometryObserver.observe(rail);
+        railStateObserver.observe(rail, {
+          attributes: true,
+          attributeFilter: ['class', 'style', 'hidden', 'aria-hidden', 'data-state', 'data-expanded', 'data-collapsed']
+        });
+      }
     }
     function reset() {
       page = pending = lastFinished = null;
@@ -142,57 +209,63 @@
         node.removeAttribute('data-ew-right-clear');
       }
     }
+    // Fallback for unlabelled shell paint layers. Skip whole message and
+    // editor subtrees: streaming a long reply must not measure its children.
+    const protectedSurface = [
+      '#ew-wall', lastTurnSelector, inputSelector, '[data-thread-scroll-footer]',
+      '[data-viewer-header-item]', '[data-popcorn-header-surface]', '[data-popcorn-embedded-content]',
+      '[data-image-viewer-canvas]', '[data-viewer-placement]', '[data-app-shell-tab-row]',
+      '[role="dialog"]', '[role="menu"]', '[role="listbox"]', '[role="tooltip"]',
+      '[hidden]', '[inert]', 'dialog', 'button', 'pre', 'svg', 'img', 'video', 'canvas',
+      'iframe', 'webview', '[contenteditable="true"]', '.monaco-editor', '.cm-editor'
+    ].join(',');
     function clearTopSurfaces() {
       topClearTimer = null;
       if (destroyed || disabled || !shell || document.hidden) return;
-      const viewport = document.documentElement.clientWidth || innerWidth;
-      // The unmatched strip is a wide, shallow surface near the top of the
-      // webview.  Geometry is the fallback for Codex builds that rename all
-      // header data attributes; it never touches turns, composers, dialogs or
-      // the narrow navigation rails.
-      const minWidth = Math.max(700, viewport * .52);
-      const nodes = shell.querySelectorAll('*');
-      for (const node of nodes) {
-        if (node.id === 'ew-wall' || node.closest('#ew-wall,[data-ew-top-clear]')) continue;
-        if (node.closest('[data-turn-key],[data-turn-transcript],[data-composer-input],[data-composer-surface-variant],[role="dialog"],[role="menu"],[role="listbox"]')) continue;
+      const width = document.documentElement.clientWidth || innerWidth;
+      const height = document.documentElement.clientHeight || innerHeight;
+      const minWidth = Math.max(700, width * .52);
+      const minPanelWidth = Math.max(280, width * .18);
+      const walker = document.createTreeWalker(shell, NodeFilter.SHOW_ELEMENT, {
+        acceptNode: el => el.matches(protectedSurface) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT
+      });
+      const updates = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const rect = node.getBoundingClientRect();
-        if (rect.bottom <= 0 || rect.top > 128 || rect.width < minWidth || rect.height > 112) continue;
-        const style = getComputedStyle(node);
-        const borderPainted = [
-          ['borderTopWidth', 'borderTopColor'], ['borderRightWidth', 'borderRightColor'],
-          ['borderBottomWidth', 'borderBottomColor'], ['borderLeftWidth', 'borderLeftColor']
-        ].some(([width, color]) => style[width] !== '0px' && style[color] !== 'rgba(0, 0, 0, 0)' && style[color] !== 'transparent');
-        const painted = style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== 'transparent' ||
-          style.backgroundImage !== 'none' || style.boxShadow !== 'none' || borderPainted ||
-          (style.backdropFilter || 'none') !== 'none' || (style.webkitBackdropFilter || 'none') !== 'none';
-        if (painted) node.setAttribute('data-ew-top-clear', '');
+        const top = rect.bottom > 0 && rect.top <= 128 && rect.width >= minWidth && rect.height <= 112;
+        const right = rect.right >= width - 4 && rect.left >= width * .66 && rect.top <= 128 &&
+          rect.height >= height * .45 && rect.width >= minPanelWidth;
+        const wasTop = node.hasAttribute('data-ew-top-clear');
+        const wasRight = node.hasAttribute('data-ew-right-clear');
+        if (wasTop === top && wasRight === right) continue;
+        if (!wasTop && !wasRight) {
+          const style = getComputedStyle(node);
+          const clear = color => color === 'rgba(0, 0, 0, 0)' || color === 'transparent';
+          const paintedBorder = ['Top', 'Right', 'Bottom', 'Left'].some(edge =>
+            style['border' + edge + 'Width'] !== '0px' && !clear(style['border' + edge + 'Color']));
+          if (clear(style.backgroundColor) && style.backgroundImage === 'none' && !paintedBorder &&
+              style.boxShadow === 'none' && (style.backdropFilter || 'none') === 'none') continue;
+        }
+        updates.push({ node, top, right });
       }
-      const viewportHeight = document.documentElement.clientHeight || innerHeight;
-      const minPanelWidth = Math.max(280, viewport * .18);
-      for (const node of nodes) {
-        if (node.id === 'ew-wall' || node.closest('#ew-wall')) continue;
-        if (node.closest('[data-turn-key],[data-turn-transcript],[data-composer-input],[data-composer-surface-variant],[role="dialog"],[role="menu"],[role="listbox"]')) continue;
-        const rect = node.getBoundingClientRect();
-        if (rect.right < viewport - 4 || rect.left < viewport * .66 || rect.top > 128 ||
-            rect.height < viewportHeight * .45 || rect.width < minPanelWidth) continue;
-        const style = getComputedStyle(node);
-        const borderPainted = [
-          ['borderTopWidth', 'borderTopColor'], ['borderRightWidth', 'borderRightColor'],
-          ['borderBottomWidth', 'borderBottomColor'], ['borderLeftWidth', 'borderLeftColor']
-        ].some(([width, color]) => style[width] !== '0px' && style[color] !== 'rgba(0, 0, 0, 0)' && style[color] !== 'transparent');
-        const painted = style.backgroundColor !== 'rgba(0, 0, 0, 0)' && style.backgroundColor !== 'transparent' ||
-          style.backgroundImage !== 'none' || style.boxShadow !== 'none' || borderPainted ||
-          (style.backdropFilter || 'none') !== 'none' || (style.webkitBackdropFilter || 'none') !== 'none';
-        if (painted) node.setAttribute('data-ew-right-clear', '');
+      // Group writes after layout reads, including any stale markers on resize.
+      for (const { node, top, right } of updates) {
+        node.toggleAttribute('data-ew-top-clear', top);
+        node.toggleAttribute('data-ew-right-clear', right);
       }
     }
     function scheduleTopSurfaceClear() {
-      if (topClearTimer == null && !destroyed && !disabled && !document.hidden)
-        topClearTimer = setTimeout(clearTopSurfaces, 80);
+      if (destroyed || disabled || document.hidden) return;
+      // A window drag can emit many resize events. Debounce the fallback
+      // geometry scan so it runs once after the layout has settled rather
+      // than forcing getBoundingClientRect() across the shell mid-drag.
+      clearTimeout(topClearTimer);
+      topClearTimer = setTimeout(clearTopSurfaces, 220);
     }
     function detach() {
       clearTimeout(sceneTimer);
       reset();
+      stopRailObservers();
       restoreTopSurfaces();
       pane?.removeAttribute('data-ew-pane');
       pane?.removeAttribute('data-ew-relative');
@@ -200,6 +273,8 @@
       shell?.removeAttribute('data-ew-shell-relative');
       shell?.removeAttribute('data-ew-root');
       shell?.removeAttribute('data-ew-body');
+      shell?.removeAttribute('data-ew-scene');
+      shell?.removeAttribute('data-ew-interface-theme');
       pane = null;
       shell = null;
       host.remove();
@@ -208,7 +283,10 @@
     function scan() {
       timer = null;
       if (destroyed || disabled || document.hidden) return;
-      const next = selectPane();
+      // The main pane normally survives route changes.  Avoid a document-wide
+      // querySelectorAll on every scan; fall back to discovery only when the
+      // mounted pane was detached or became hidden.
+      const next = pane && pane.isConnected && visible(pane) ? pane : selectPane();
       if (!next && !pane) return;
       const nextShell = selectShell(next);
       if (next !== pane || nextShell !== shell || host.parentNode !== nextShell) {
@@ -228,7 +306,7 @@
         scheduleTopSurfaceClear();
       }
       if (!pane) return;
-      scheduleTopSurfaceClear();
+      observeRails();
       const input = Array.from(pane.querySelectorAll(inputSelector)).find(visible);
       const active = input?.closest('[data-app-shell-active-page="true"]') || pane;
       // Compare routes locally, never send identifiers to the launcher.
@@ -266,7 +344,7 @@
         if (!pending.ended) pending.ended = performance.now();
         const elapsed = performance.now() - pending.ended;
         if (!cancelled && (elapsed < 300 || (!final && elapsed < 1900))) {
-          timer = setTimeout(scan, 130);
+          timer = setTimeout(scan, scanDelay);
           return;
         }
         const done = !cancelled && !turn?.querySelector('[data-interrupted]') && key && key === pending.key && final &&
@@ -278,7 +356,7 @@
       }
     }
     function schedule() {
-      if (timer == null && !destroyed && !disabled && !document.hidden) timer = setTimeout(scan, 100);
+      if (timer == null && !destroyed && !disabled && !document.hidden) timer = setTimeout(scan, scanDelay);
     }
     const observer = new MutationObserver(schedule);
     observer.observe(document.getElementById('root') || document.body, { subtree: true, childList: true, attributes: true,
@@ -291,24 +369,37 @@
     document.addEventListener('click', e => {
       if (pending && e.target.closest?.(stopSelector)) cancelled = true;
     }, { signal: controls.signal, capture: true });
+    // Codex's composer can stop keydown propagation before it reaches the
+    // document bubble phase.  Theme shortcuts are global by design, so listen
+    // in capture phase and consume only the three owned combinations.
     document.addEventListener('keydown', e => {
       if (e.repeat || e.isComposing) return;
       if (e.code === 'Escape' && pending) cancelled = true;
       if (!e.altKey || !e.shiftKey || e.ctrlKey || e.metaKey) return;
-      if (e.code === 'KeyV' && pane) {
+      const key = e.code || ('Key' + String(e.key || '').toUpperCase());
+      const handled = key === 'KeyV' || key === 'KeyB' || (key === 'KeyT' && pane);
+      if (!handled) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (key === 'KeyV' && pane) {
         if (host.hasAttribute('data-film')) wall.stopVideo();
         else wall.complete({sound:true});
+        return;
       }
-      if (e.code === 'KeyB') {
+      if (key === 'KeyB') {
         disabled = !disabled;
         if (disabled) detach();
         else schedule();
+        return;
       }
-      if (e.code === 'KeyT' && pane) {
-        autoScene = !autoScene;
+      if (key === 'KeyT' && pane) {
+        const current = host.dataset.scene || clockAt(new Date()).scene;
+        const index = sceneOrder.indexOf(current);
+        manualScene = sceneOrder[(index + 1) % sceneOrder.length];
+        sceneMode = 'manual';
         light();
       }
-    }, opt);
+    }, { ...opt, capture: true });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) { clearTimeout(sceneTimer); reset(); }
       else { light(); schedule(); }

@@ -24,13 +24,14 @@ function report(status, message) {
 async function main() {
   const app = JSON.parse(powershell([
     "$ErrorActionPreference='Stop'",
-    // Match the installed Codex package, not a process with a similar name.
-    "$p=Get-AppxPackage -Name OpenAI.Codex | Where-Object { $_.PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' -and $_.Status -eq 'Ok' } | Sort-Object Version -Descending | Select-Object -First 1",
-    "if (!$p -or !$p.InstallLocation) { throw 'Unsupported Codex Desktop package' }",
-    "$exe=Join-Path $p.InstallLocation 'app\\ChatGPT.exe'",
-    "if (!(Test-Path -LiteralPath $exe -PathType Leaf)){ throw 'Codex Desktop executable unavailable' }",
-    "$busy=Get-Process -Name ChatGPT -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -or $_.Path -like '*\\OpenAI.Codex_*__2p2nqsd0c76g0\\app\\ChatGPT.exe' }",
-    "$version=$p.Version.ToString()",
+    "$p=Get-AppxPackage -Name OpenAI.Codex -ErrorAction SilentlyContinue | Where-Object { $_.PackageFamilyName -eq 'OpenAI.Codex_2p2nqsd0c76g0' -and $_.Status -eq 'Ok' } | Select-Object -First 1",
+    "$exe=$null",
+    "if ($p) { $exe=Join-Path $p.InstallLocation 'app\\ChatGPT.exe' }",
+    "if (!$exe) { $proc=Get-Process -Name ChatGPT -ErrorAction SilentlyContinue | Where-Object { $_.Path } | Select-Object -First 1; if ($proc) { $exe=$proc.Path } }",
+    "if (!$exe) { $exe=Get-ChildItem -Path (Join-Path $env:ProgramFiles 'WindowsApps\\OpenAI.Codex_*\\app\\ChatGPT.exe') -File -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName }",
+    "if (!(Test-Path -LiteralPath $exe -PathType Leaf)){ throw 'Package unavailable' }",
+    "$busy=Get-Process -Name ChatGPT -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -or $_.Path -like '*\\OpenAI.Codex_*\\app\\ChatGPT.exe' }",
+    "$version=if($p){$p.Version.ToString()}else{(Split-Path (Split-Path $exe -Parent) -Leaf)}",
     "[pscustomobject]@{exe=$exe; running=[bool]$busy; version=$version} | ConvertTo-Json -Compress"
   ].join('; ')));
   if (check) {

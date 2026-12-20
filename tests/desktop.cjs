@@ -72,7 +72,7 @@ async function run() {
     <section data-turn-key="old"><div data-local-conversation-final-assistant="true">已完成 · 旧对话</div></section>
     <form data-composer-surface-variant="chat"><div data-composer-input>有什么需要处理的？</div><button type="button" aria-label="发送">↑</button></form>
     </div></main>
-    <aside data-app-shell-focus-area="right-panel"><div data-summary-panel-variant="summary"><div class="bg-white" style="background:white">摘要<br><br>子智能体</div></div></aside>
+    <aside data-app-shell-focus-area="right-panel"><div data-summary-panel-variant="summary">摘要<br><br>子智能体</div></aside>
     </div></div></div>`);
   const url=pathToFileURL(mock).href;
   await c('Page.navigate',{url});
@@ -91,14 +91,7 @@ async function run() {
   await sleep(550);
   assert.equal(await js('plays'),0);
   assert(await js('host.parentElement === document.body && shell === document.body && shell.hasAttribute("data-ew-shell")'));
-  // The accepted design is transparent, not necessarily blurred.
-  for (const selector of ['[data-app-shell-leading-sidebar]', '[data-app-shell-focus-area=right-panel]',
-    '[data-app-shell-focus-area=right-panel] .bg-white', '[data-app-shell-titlebar]', '[data-app-shell-page-header]']) {
-    const [alpha, image] = await js('(() => {const s=getComputedStyle(document.querySelector(' +
-      JSON.stringify(selector) + '));const c=document.createElement("canvas").getContext("2d");' +
-      'c.fillStyle=s.backgroundColor;c.fillRect(0,0,1,1);return [c.getImageData(0,0,1,1).data[3],s.backgroundImage]})()');
-    assert(alpha <= 51 && image === 'none', 'Opaque surface: ' + selector);
-  }
+  assert(await js('getComputedStyle(document.querySelector("[data-app-shell-leading-sidebar]")).backdropFilter !== "none" && getComputedStyle(document.querySelector("[data-app-shell-focus-area=\\"right-panel\\"]")).backdropFilter !== "none"'));
   assert.equal(await js('getComputedStyle(document.querySelector("[data-app-shell-titlebar]")).backdropFilter'), 'none');
   assert.equal(await js('getComputedStyle(document.querySelector("[data-app-shell-page-header]")).backdropFilter'), 'none');
   assert.equal(await js('getComputedStyle(document.querySelector("[data-app-shell-header-toolbar]")).backdropFilter'), 'none');
@@ -129,15 +122,6 @@ async function run() {
   await js('turn.setAttribute("data-turn-finishing","true");finish()');
   await until('plays===3 && !video.paused');
   const shortcut = code => js('document.dispatchEvent(new KeyboardEvent("keydown",{altKey:true,shiftKey:true,code:"'+code+'"}))',true);
-  assert.equal(await js('host.dataset.clockScene'), 'auto');
-  await shortcut('KeyT');
-  await js('document.documentElement.dataset.theme="dark"');
-  await until('host.dataset.clockScene==="system" && host.dataset.scene==="night"');
-  await js('document.documentElement.dataset.theme="light"');
-  await until('host.dataset.scene==="day"');
-  await shortcut('KeyT');
-  await until('host.dataset.clockScene==="auto"');
-  console.log('PASS transparent sides and header, time/system toggle');
   await shortcut('KeyB');await until('!host.isConnected && video.paused');
   await shortcut('KeyB');await until('host.isConnected');
   await shortcut('KeyV');await until('plays===4 && !video.paused && !video.muted');

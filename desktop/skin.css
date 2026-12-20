@@ -1,10 +1,7 @@
-/* Only the current Codex conversation pane; leave editors, popovers and other tabs alone. */
+/* Desktop shell. Never replace the user's typeface or the app's global
+ * color scheme: the wall clock and the native theme can disagree. */
 [data-ew-pane] { isolation: isolate; }
 [data-ew-pane][data-ew-relative] { position: relative; }
-[data-ew-pane] :is([data-turn-key], [data-turn-transcript]) {
-  text-shadow: 0 0 3px var(--color-surface, Canvas), 0 1px 5px var(--color-surface, Canvas);
-}
-[data-ew-pane] :is(pre, code, button, [contenteditable]) { text-shadow: none; }
 
 /*
  * The wallpaper belongs to the workspace, not only to the conversation pane.
@@ -14,9 +11,97 @@
  */
 [data-ew-shell] {
   isolation: isolate;
-  background-color: transparent !important;
-  background-image: none !important;
   background: transparent !important;
+}
+
+/* Targeted readability pass for the remaining native cards.  Keep this
+ * narrower than the conversation rules above: it fixes diff/activity/summary
+ * surfaces without recolouring code, media, menus or editors. */
+@scope ([data-ew-shell]) to (
+  dialog, [role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"],
+  [popover], [data-radix-popper-content-wrapper], .monaco-editor, .cm-editor,
+  [data-popcorn-embedded-content], [data-image-viewer-canvas],
+  [data-markdown-image-gallery], pre, code, [class*="CodeBlock-"],
+  [class*="UnwrappedCodeBlock-"], [data-diff-view], iframe, webview, video,
+  canvas, svg
+) {
+  /* The edited-files card keeps Codex's resource-card surface, but that
+   * surface is opaque in the native theme and was hiding the file labels. */
+  [data-turn-key] [class~="rounded-2xl"]:has([class~="group/turn-diff-file-row"]) {
+    background: var(--ew-card) !important;
+    border-color: var(--ew-line) !important;
+    color: var(--ew-ink) !important;
+    text-shadow: none !important;
+  }
+  [data-turn-key] [class~="rounded-2xl"]:has([class~="group/turn-diff-file-row"])
+    :is(.text-default, .text-secondary, .text-tertiary,
+        [class*="text-codex-description"], [class~="truncate-text"],
+        [class~="group/turn-diff-file-row"], [class~="group/turn-diff-header"]) {
+    color: var(--ew-ink) !important;
+    -webkit-text-fill-color: currentColor !important;
+    text-shadow: none !important;
+  }
+  [data-turn-key] [class~="group/turn-diff-header"] :is(button, [role="button"]) {
+    background: color-mix(in srgb, var(--ew-card) 94%, transparent) !important;
+    border: 1px solid var(--ew-line) !important;
+    color: var(--ew-ink) !important;
+    -webkit-text-fill-color: currentColor !important;
+    text-shadow: none !important;
+  }
+
+  /* Thinking and live activity can carry a native transparent text fill;
+   * explicitly pair both color properties so loading text cannot fall back
+   * to black on the night wallpaper. */
+  :is([data-thinking], [data-shimmer-visibility-root],
+      [data-activity-title], [data-activity-text-slot], [data-activity-inline],
+      [data-testid="turn-subagent-calls"], [data-turn-activity-window] [role="status"],
+      [class~="activity-shimmer-K09nKA"], [class~="text-fade-truncate"]) {
+    color: var(--ew-ink) !important;
+    -webkit-text-fill-color: var(--ew-ink) !important;
+    text-shadow: 0 1px 3px var(--ew-glow) !important;
+  }
+  :is([data-activity-text-slot], [data-activity-inline], [data-turn-activity-window])
+    :is(.text-secondary, .text-tertiary, [class*="text-codex-description"]) {
+    color: var(--ew-soft) !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+
+  /* Summary and sub-agent rows are usually transparent over the wallpaper.
+   * Give each row a small local text bed instead of making the whole panel
+   * opaque, so the artwork remains visible. */
+  :is([data-thread-summary-card-host], [data-summary-panel-variant]) {
+    color: var(--ew-ink) !important;
+    text-shadow: 0 1px 3px var(--ew-glow) !important;
+  }
+  :is([data-thread-summary-card-host], [data-summary-panel-variant])
+    :is([data-slot="thread-summary-panel-item"], [data-activity-row],
+        [class~="group/summary-panel-item"]) {
+    background: color-mix(in srgb, var(--ew-card) 40%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--ew-line) 78%, transparent) !important;
+    border-radius: 10px;
+    color: var(--ew-ink) !important;
+  }
+  :is([data-thread-summary-card-host], [data-summary-panel-variant])
+    :is([data-slot^="thread-summary-panel-item"], [class*="thread-summary-panel-item"],
+        [data-activity-row], [data-activity-title], [data-activity-text-slot],
+        .text-default, .text-secondary, .text-tertiary,
+        [class*="text-codex-description"], [class~="text-fade-truncate"]) {
+    color: var(--ew-ink) !important;
+    -webkit-text-fill-color: currentColor !important;
+    text-shadow: 0 1px 3px var(--ew-glow) !important;
+  }
+  :is([data-thread-summary-card-host], [data-summary-panel-variant])
+    :is([data-slot="thread-summary-panel-item-meta"], .text-secondary,
+        .text-tertiary, [class*="text-codex-description"]) {
+    color: var(--ew-soft) !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  :is([data-thread-summary-card-host], [data-summary-panel-variant])
+    :is([data-slot="thread-summary-panel-item-button"], [class~="group/summary-panel-item"]) {
+    background-color: color-mix(in srgb, var(--ew-card) 54%, transparent) !important;
+    border-color: var(--ew-line) !important;
+    color: var(--ew-ink) !important;
+  }
 }
 [data-ew-shell][data-ew-shell-relative] { position: relative; }
 [data-ew-shell][data-ew-root] { min-height: 100vh; }
@@ -40,151 +125,1051 @@
   background: transparent !important;
 }
 
-/* Structural shell surfaces only.  Menus and dialogs keep their own opaque
- * surfaces.  The visible right workspace panel is intentionally cleared too
- * so it does not remain a solid white block over the wallpaper. */
+/* Pair foregrounds with their own surfaces, not the native light/dark
+ * variables. Only --ew-* properties cross into arbitrary app content. */
+[data-ew-shell] {
+  --ew-ink: #141d29;
+  --ew-soft: #33465c;
+  --ew-link: #064c7c;
+  --ew-glow: rgb(255 255 255 / 85%);
+  --ew-veil: rgb(248 251 255 / 55%);
+  --ew-rail: rgb(240 247 255 / 48%);
+  --ew-card: rgb(252 253 255 / 93%);
+  --ew-bubble: rgb(222 235 253 / 92%);
+  --ew-line: rgb(40 78 128 / 20%);
+  --ew-choice: rgb(78 122 190 / 18%);
+  --ew-summary-surface: rgb(252 253 255 / 48%);
+  --color-text: var(--ew-ink);
+  --color-text-primary: var(--ew-ink);
+  --color-text-secondary: var(--ew-soft);
+  --color-text-tertiary: var(--ew-soft);
+  --color-token-text-primary: var(--ew-ink);
+  --color-token-text-secondary: var(--ew-soft);
+  --color-token-text-tertiary: var(--ew-soft);
+  --text-default: var(--ew-ink);
+  --text-secondary: var(--ew-soft);
+  --text-tertiary: var(--ew-soft);
+  color-scheme: light;
+}
+[data-ew-shell][data-ew-scene="dusk"] {
+  --ew-ink: #261b18;
+  --ew-soft: #51372f;
+  --ew-link: #843909;
+  --ew-glow: rgb(255 248 235 / 86%);
+  --ew-veil: rgb(255 244 229 / 58%);
+  --ew-rail: rgb(255 239 220 / 54%);
+  --ew-card: rgb(255 248 237 / 94%);
+  --ew-bubble: rgb(255 230 207 / 94%);
+  --ew-line: rgb(116 64 36 / 22%);
+  --ew-choice: rgb(181 94 48 / 16%);
+  --ew-summary-surface: rgb(255 248 237 / 48%);
+  color-scheme: light;
+}
+[data-ew-shell][data-ew-scene="night"] {
+  --ew-ink: #f5f8ff;
+  --ew-soft: #d7e4fc;
+  --ew-link: #9fe5ff;
+  --ew-glow: rgb(0 7 24 / 85%);
+  --ew-veil: rgb(9 18 43 / 49%);
+  --ew-rail: rgb(9 18 41 / 48%);
+  --ew-card: rgb(20 30 54 / 93%);
+  --ew-bubble: rgb(32 53 90 / 90%);
+  --ew-line: rgb(184 207 255 / 24%);
+  --ew-choice: rgb(158 191 255 / 20%);
+  --ew-summary-surface: color-mix(in srgb, var(--ew-card) 32%, transparent);
+  color-scheme: dark;
+}
+
+/* Only structural layers. A generic .bg-surface or .backdrop-blur can
+ * just as easily be a menu, a selection popover or a media control. */
 [data-ew-shell] :is(
-    [data-app-shell-surface-backing],
-    [data-app-shell-frame],
-    [data-app-shell-workspace],
-    [data-app-shell-workspace-row],
-    [data-app-shell-workspace-layout],
-    [data-app-shell-page-surface],
-    [data-app-shell-main-surface],
-    [data-app-shell-main-pane],
-    [data-app-shell-pane-content-viewport],
-    [data-app-shell-leading-sidebar],
-    [data-app-shell-page-sidebar],
-    [data-app-shell-focus-area="right-panel"],
-    [data-summary-panel-variant],
-    [data-sidebar-navigation-root],
-    #app-shell-sidebar,
-    .dashboard-data-root,
-    .dashboard-data-surface,
-    [data-app-shell-page-header],
-    [data-app-shell-header-toolbar],
-    [data-app-shell-header-slot],
-    [data-app-shell-titlebar-strip]
-  ) {
-  background-color: transparent !important;
-  background-image: none !important;
-  -webkit-backdrop-filter: none !important;
+  [data-app-shell-surface-backing], [data-app-shell-frame], [data-app-shell-workspace],
+  [data-app-shell-workspace-row], [data-app-shell-workspace-layout], [data-app-shell-page-surface],
+  [data-app-shell-main-surface], [data-app-shell-main-pane], [data-app-shell-pane-content-viewport],
+  [data-app-shell-leading-sidebar], [data-app-shell-page-sidebar], [data-app-shell-focus-area="right-panel"],
+  [data-summary-panel-variant], [data-sidebar-navigation-root], :where(#app-shell-sidebar),
+  .app-shell-left-panel, .dashboard-data-root, .dashboard-data-surface,
+  :where([data-ew-pane]) [data-app-shell-active-page="true"], [data-ew-right-clear], [data-ew-top-clear],
+  [data-app-shell-titlebar], [data-app-shell-main-titlebar], [data-app-shell-inline-titlebar],
+  [data-app-shell-page-header], [data-app-shell-header-toolbar], [data-app-shell-header-slot],
+  [data-app-shell-titlebar-strip], [data-app-shell-tab-row], [data-app-shell-fade]
+) {
+  background: transparent !important;
   backdrop-filter: none !important;
   filter: none !important;
 }
-
-/* Geometry-based fallback set by host.js for a wide, shallow top surface
- * whose Codex build has no stable data attribute. */
-[data-ew-shell] [data-ew-top-clear] {
-  background-color: transparent !important;
-  background-image: none !important;
+[data-ew-shell] :is([data-ew-top-clear], [data-ew-right-clear], [data-app-shell-page-header],
+    [data-app-shell-header-toolbar], [data-app-shell-titlebar], [data-app-shell-titlebar-strip]),
+[data-ew-shell] :is([data-app-shell-page-header], [data-app-shell-titlebar], [data-app-shell-header-slot])
+  :is([class*="bg-surface"], [class*="backdrop-blur"], [style*="backdrop-filter"]):not(button, [role="button"]) {
   background: transparent !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  box-shadow: none !important;
-  border: 0 !important;
-  filter: none !important;
-}
-
-/* The right panel can contain a nested file preview/editor surface that does
- * not carry a stable app-shell marker.  Clear the known surface classes, and
- * use the geometry marker from host.js for the remaining build variants. */
-[data-ew-shell] :is([data-app-shell-focus-area="right-panel"], [data-app-shell-page-sidebar]) :is(
-    [data-app-shell-surface-backing],
-    [data-app-shell-page-surface],
-    [data-app-shell-main-surface],
-    [data-app-shell-pane-content-viewport],
-    [data-summary-panel-variant],
-    [class*="bg-surface"],
-    [class*="bg-token-main-surface"],
-    [class*="bg-white"]
-  ),
-[data-ew-shell] [data-ew-right-clear] {
-  background-color: transparent !important;
-  background-image: none !important;
-  background: transparent !important;
-  -webkit-backdrop-filter: none !important;
   backdrop-filter: none !important;
   box-shadow: none !important;
   border-color: transparent !important;
-  filter: none !important;
 }
 
-/* Keep the two utility columns legible without hiding the art. */
-[data-ew-shell] :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar], .app-shell-left-panel) {
-  background-color: color-mix(in srgb, var(--color-surface, Canvas) 12%, transparent) !important;
-  -webkit-backdrop-filter: blur(2px) saturate(104%);
-  backdrop-filter: blur(2px) saturate(104%);
+/* One translucent layer per actual rail, even if shell markers are nested. */
+[data-ew-shell] :is([data-app-shell-leading-sidebar], .app-shell-left-panel,
+    [data-app-shell-page-sidebar], [data-app-shell-focus-area="right-panel"])
+  :is([data-app-shell-leading-sidebar], .app-shell-left-panel,
+    [data-app-shell-page-sidebar], [data-app-shell-focus-area="right-panel"]) {
+  background: transparent !important;
+  backdrop-filter: none !important;
 }
-[data-ew-shell] [data-app-shell-focus-area="right-panel"] {
-  background-color: color-mix(in srgb, var(--color-surface, Canvas) 18%, transparent) !important;
-  -webkit-backdrop-filter: blur(3px) saturate(104%);
-  backdrop-filter: blur(3px) saturate(104%);
+[data-ew-shell] :is([data-app-shell-leading-sidebar], .app-shell-left-panel,
+    [data-app-shell-page-sidebar], [data-app-shell-focus-area="right-panel"]) {
+  background-color: var(--ew-rail) !important;
+  border-color: var(--ew-line) !important;
+  /* The old 1px blur forced large rail surfaces into an expensive compositor
+   * pass and made scrolling/typing feel sticky. The translucent rail already
+   * preserves the intended look without sampling the wallpaper underneath. */
+  backdrop-filter: none !important;
 }
-[data-ew-shell] :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar],
-    [data-app-shell-focus-area="right-panel"]) :is(a, button, [role="button"], [data-sidebar-navigation-root]) {
-  text-shadow: 0 1px 3px color-mix(in srgb, var(--color-surface, Canvas) 88%, transparent);
+[data-ew-shell] [data-ew-pane]:has([data-turn-key], [data-turn-transcript], [data-octane-turn]) {
+  background-image: radial-gradient(ellipse 69% 100% at 50% 55%,
+    var(--ew-veil) 42%, transparent 80%) !important;
+}
+[data-ew-shell] :is([data-ew-pane], [data-app-shell-focus-area="right-panel"], [data-app-shell-page-sidebar])
+  :is(.bg-surface, .bg-token-main-surface-primary):has([data-turn-key], [data-turn-transcript], [data-composer-input]):not([data-composer-surface-variant], [data-composer-surface-variant] *),
+[data-ew-shell] :is([data-turn-key], [data-thread-scroll-footer], [data-thread-composer-backdrop]) {
+  background-color: transparent !important;
 }
 
-/* The top bar should be clear, not a frosted glass strip. */
-[data-ew-shell] :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
-    [data-app-shell-inline-titlebar], [data-app-shell-page-header],
-    [data-app-shell-header-toolbar], [data-app-shell-header-slot],
-    [data-app-shell-titlebar-strip]) {
+/* On desktop the footer gradient belongs to the PARENT of the marked
+ * scroll footer. Clear its paint only, keeping spacer geometry and controls. */
+[data-ew-shell] :is([data-thread-scroll-footer], :has(> [data-thread-scroll-footer]))::before,
+[data-ew-shell] :is([data-thread-scroll-footer], :has(> [data-thread-scroll-footer]))::after,
+[data-ew-shell] :has(> [data-thread-scroll-footer]),
+[data-ew-shell] :is([data-thread-footer-background], [data-thread-scroll-footer], .thread-scroll-container)
+  .pointer-events-none.absolute[class*="background-"]:is(.bg-surface, .from-surface) {
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+
+[data-ew-shell] :is([data-turn-key], [data-turn-transcript])
+  :is(pre, [class*="CodeBlock-"], .monaco-editor, .cm-editor, [role="dialog"], [role="menu"]) {
+  text-shadow: none;
+}
+
+/* A docked agent has its own transcript and composer, but no data-ew-pane.
+ * Target semantic conversation nodes in either column. Keep native colors
+ * inside rich editors, syntax highlighting, popovers and content previews. */
+@scope ([data-ew-shell]) to (dialog, [role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"],
+    [popover], [data-radix-popper-content-wrapper], .monaco-editor, .cm-editor, [data-popcorn-embedded-content],
+    [data-image-viewer-canvas], [data-markdown-image-gallery], pre, [class*="CodeBlock-"],
+    [class*="UnwrappedCodeBlock-"], [data-diff-view], iframe, webview, video, canvas, svg) {
+  :is([data-turn-key], [data-turn-transcript], [data-octane-turn], [data-turn-response],
+      [data-message-author-role], [data-local-conversation-final-assistant], [data-user-message-bubble],
+      [data-markdown-text-style], [data-markdown-text-tone], [data-markdown-user-message]) {
+    color: var(--ew-ink) !important;
+    text-shadow: 0 1px 2px var(--ew-glow);
+    & :is(p, li, dt, dd, blockquote, h1, h2, h3, h4, h5, h6, strong, em, th, td,
+        [data-markdown-han-text], .text-default, .text-emphasis, .text-prose, .text-user-message,
+        .text-token-foreground, .text-token-text-primary, span:not(button *, [role="button"] *)) {
+      color: var(--ew-ink) !important;
+      -webkit-text-fill-color: currentColor !important;
+    }
+    & :is([data-turn-action-width], [class*="actionRow-"] button, button.button-icon) {
+      color: var(--ew-ink) !important;
+    }
+    & :is(.text-secondary, .text-tertiary, .text-token-text-secondary, [data-turn-disclosure-button]),
+    & :is(.text-secondary, .text-tertiary, [data-turn-disclosure-button]) span {
+      color: var(--ew-soft) !important;
+    }
+    & :is(a, [role="link"]), & :is(a, [role="link"]) :is(span, strong, em, code) {
+      color: var(--ew-link) !important;
+      text-decoration-color: currentColor;
+    }
+    /* A small local tint keeps a link visible across a dark hat or a
+     * bright cloud without washing out the whole side panel. */
+    & :is(a, [role="link"]):not(:has(img, video)) {
+      background-color: color-mix(in srgb, var(--ew-card) 64%, transparent);
+      border-radius: 3px;
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: .16em;
+      box-decoration-break: clone;
+    }
+    & code {
+      background: var(--ew-card) !important;
+      color: var(--ew-ink) !important;
+      text-shadow: none;
+    }
+  }
+  [data-user-message-bubble] {
+    --color-text-user-message: var(--ew-ink);
+    background: var(--ew-bubble) !important;
+    border-color: var(--ew-line) !important;
+    text-shadow: none;
+  }
+
+  /* Local variables pair the compositor's inner fill with its labels.
+   * Some layouts put ComposerSurface on the root, others use a child. */
+  [data-composer-surface-variant]:not([hidden]) {
+    --composer-layout-surface-background: var(--ew-card) !important;
+    --composer-layout-surface-fill: var(--ew-card) !important;
+    --composer-layout-surface-backdrop-filter: none !important;
+    --composer-layout-surface-shadow: inset 0 0 0 1px var(--ew-line), 0 5px 22px #07112c24 !important;
+    --composer-editor-placeholder-opacity: 1 !important;
+    --color-text: var(--ew-ink);
+    --color-text-secondary: var(--ew-soft);
+    --color-text-tertiary: var(--ew-soft);
+    color: var(--ew-ink) !important;
+    text-shadow: none;
+    &:not(:has([class*="ComposerSurface-"])) {
+      background: var(--ew-card) !important;
+      border-color: var(--ew-line) !important;
+      box-shadow: var(--composer-layout-surface-shadow) !important;
+    }
+    & :is([data-composer-model-picker], .text-secondary, .text-tertiary, .text-default,
+        button:not([type="submit"], [class*="bg-primary"], [class*="bg-accent"], [data-testid="stop-button"])) {
+      color: var(--ew-ink) !important;
+    }
+  }
+  :is([data-composer-input], [data-composer-input] :is(.ProseMirror, p, span),
+      [data-composer-surface-variant] :is(textarea, input, [contenteditable="true"])) {
+    color: var(--ew-ink) !important;
+    caret-color: var(--ew-link) !important;
+    -webkit-text-fill-color: currentColor !important;
+    text-shadow: none !important;
+  }
+  [data-composer-input] :is(.placeholder, [data-placeholder])::before,
+  :is([data-composer-input], [data-composer-surface-variant] :is(textarea, input))::placeholder {
+    color: var(--ew-soft) !important;
+    -webkit-text-fill-color: currentColor !important;
+    opacity: 1 !important;
+  }
+
+  /* Do not recolor every button in the document. The viewer's path and
+   * actions live in small elevated surfaces, independent of the file. */
+  :is([data-popcorn-header-surface], [data-viewer-header-item] > button, [data-image-preview-toolbar]) {
+    background: var(--ew-card) !important;
+    box-shadow: inset 0 0 0 1px var(--ew-line), 0 2px 7px #07112c19 !important;
+    backdrop-filter: none !important;
+    color: var(--ew-ink) !important;
+    text-shadow: none;
+    & :is(button, [role="button"], a, span, input, .text-default, .text-secondary) {
+      color: var(--ew-ink) !important;
+    }
+    &:is(button, [role="button"]):hover, & :is(button, [role="button"]):hover {
+      background-color: var(--ew-bubble) !important;
+    }
+  }
+  :is([data-app-shell-leading-sidebar], [data-sidebar-navigation-root], .app-shell-left-panel,
+      [data-app-shell-titlebar], [data-app-shell-main-titlebar], [data-app-shell-inline-titlebar],
+      [data-app-shell-titlebar-strip], [data-app-shell-header-toolbar], [data-app-shell-header-slot],
+      [data-app-shell-page-header], [data-app-shell-tab-row], [data-ew-top-clear]) {
+    color: var(--ew-ink) !important;
+    text-shadow: 0 1px 2px var(--ew-glow);
+    & :is(a, button, [role="button"], [role="tab"], .text-default, .text-emphasis, .text-secondary) {
+      color: var(--ew-ink) !important;
+    }
+    & :is([aria-current="page"], [aria-selected="true"], [role="tab"]:hover,
+        button:hover:not(:disabled), [role="button"]:hover) {
+      background-color: var(--ew-choice) !important;
+    }
+  }
+  :is([data-turn-key], [data-turn-transcript], [data-composer-input], [data-popcorn-header-surface]) ::selection {
+    color: #0b1a31 !important;
+    background-color: #b9e1ff !important;
+    text-shadow: none !important;
+  }
+}
+
+/* Cross-build contrast fallbacks. The scoped rules above intentionally leave
+ * SVGs, diff viewers and editor-like surfaces alone. Recent Codex builds put
+ * composer glyphs and edited-file rows inside those subtrees, so a light
+ * scene can otherwise inherit white glyphs and a night scene dark text. */
+[data-ew-shell] :is([data-composer-surface-variant], [data-app-shell-focus-area="right-panel"],
+    [data-app-shell-header-toolbar], [data-app-shell-titlebar], [data-app-shell-page-header])
+  :is(button, [role="button"], a) :is(svg, svg *) {
+  color: currentColor !important;
+}
+[data-ew-shell] :is([data-composer-surface-variant], [data-app-shell-focus-area="right-panel"],
+    [data-app-shell-header-toolbar], [data-app-shell-titlebar], [data-app-shell-page-header])
+  :is(button, [role="button"], a) svg [stroke]:not([stroke="none"]) {
+  stroke: currentColor !important;
+}
+[data-ew-shell] :is([data-composer-surface-variant], [data-app-shell-focus-area="right-panel"],
+    [data-app-shell-header-toolbar], [data-app-shell-titlebar], [data-app-shell-page-header])
+  :is(button, [role="button"], a) svg [fill]:not([fill="none"]) {
+  fill: currentColor !important;
+}
+
+/* Edited-file cards: [data-diff-view] is outside the @scope boundary above. */
+[data-ew-shell] [data-diff-view] {
+  color: var(--ew-ink) !important;
+}
+[data-ew-shell] [data-diff-view]
+  :is([class~="group/turn-diff-file-row"], [class~="group/turn-diff-header"]) {
+  background: var(--ew-card) !important;
+  border-color: var(--ew-line) !important;
+  color: var(--ew-ink) !important;
+  text-shadow: none !important;
+}
+[data-ew-shell] [data-diff-view]
+  :is(.text-default, .text-secondary, .text-tertiary,
+      [class*="text-codex-description"], [class~="truncate-text"],
+      [class~="group/turn-diff-file-row"], [class~="group/turn-diff-header"],
+      span, p, button, [role="button"], a) {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+}
+
+[data-ew-shell]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant])
+  :is([data-slot="thread-summary-panel-item"], [data-activity-row],
+      [class~="group/summary-panel-item"]) {
+  background: var(--ew-summary-surface) !important;
+  border-color: color-mix(in srgb, var(--ew-line) 64%, transparent) !important;
+  border-radius: 10px;
+}
+[data-ew-shell]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant])
+  :is(button, [role="button"], [data-slot^="thread-summary-panel-item"]) {
+  background: var(--ew-summary-surface) !important;
+  border-color: color-mix(in srgb, var(--ew-line) 64%, transparent) !important;
+}
+
+/* The current activity transcript uses an additional wrapper around the
+ * actual text.  Styling only the old leaf markers leaves the command lines
+ * with the native dark text in night scenes. */
+[data-ew-shell]
+  :is([data-turn-activity-window], [data-thinking], [data-shimmer-visibility-root],
+      [data-testid="turn-subagent-calls"]) {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+}
+[data-ew-shell]
+  :is([data-turn-activity-window], [data-thinking], [data-shimmer-visibility-root],
+      [data-testid="turn-subagent-calls"]) * {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+  text-shadow: 0 1px 3px var(--ew-glow) !important;
+}
+[data-ew-shell]
+  :is([data-turn-activity-window], [data-thinking], [data-shimmer-visibility-root],
+      [data-testid="turn-subagent-calls"]) :is(pre, code, svg, svg *, img, video, canvas) {
+  text-shadow: none !important;
+}
+[data-ew-shell] [data-turn-key]
+  :is([class*="activity"], [class*="thinking"], [class*="reasoning"],
+      [data-testid*="activity"], [data-testid*="thinking"], [data-testid*="reasoning"]),
+[data-ew-shell] [data-turn-key]
+  :is([class*="activity"], [class*="thinking"], [class*="reasoning"],
+      [data-testid*="activity"], [data-testid*="thinking"], [data-testid*="reasoning"]) * {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+  text-shadow: 0 1px 3px var(--ew-glow) !important;
+}
+
+/* Also override the token variables on the turn itself. This catches
+ * thinking rows whose leaf text has an inline/native token color. */
+[data-ew-shell] :is([data-turn-key], [data-turn-transcript], [data-turn-response],
+    [data-turn-activity-window], [data-thinking], [data-shimmer-visibility-root]) {
+  --color-text: var(--ew-ink) !important;
+  --color-text-primary: var(--ew-ink) !important;
+  --color-text-secondary: var(--ew-soft) !important;
+  --color-text-tertiary: var(--ew-soft) !important;
+  --color-token-text-primary: var(--ew-ink) !important;
+  --color-token-text-secondary: var(--ew-soft) !important;
+  --color-token-text-tertiary: var(--ew-soft) !important;
+  --text-default: var(--ew-ink) !important;
+  --text-secondary: var(--ew-soft) !important;
+  --text-tertiary: var(--ew-soft) !important;
+}
+
+/* Link previews can be rendered as a plain card without the newer preview
+ * data attribute. The assistant response is still a safe boundary for
+ * giving its small action buttons the scene-aware surface and foreground. */
+[data-ew-shell] [data-turn-key] [data-turn-response]
+  :is(button, [role="button"]) {
+  background: var(--ew-summary-surface) !important;
+  border-color: var(--ew-line) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+  text-shadow: none !important;
+}
+
+/* Some file rows put their native surface on an inner utility class. Clear
+ * only those known surface utilities; keep file-type badges and diff colors. */
+[data-ew-shell]
+  :is([class~="group/turn-diff-file-row"], [class~="group/turn-diff-header"])
+  :is([class*="bg-surface"], [class*="bg-white"], [class*="bg-gray"],
+      [class*="bg-token"], [class*="bg-background"]) {
+  background: transparent !important;
+}
+
+/* Build-independent fallback for the edited-file rows. */
+[data-ew-shell]
+  :is([class~="group/turn-diff-file-row"], [class~="group/turn-diff-header"]) {
+  background: var(--ew-summary-surface) !important;
+  border-color: var(--ew-line) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+  text-shadow: none !important;
+}
+[data-ew-shell]
+  :is([class~="group/turn-diff-file-row"], [class~="group/turn-diff-header"]) * {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+  text-shadow: none !important;
+}
+[data-ew-shell] :is(.rounded-2xl, [class*="rounded-"]):has([class~="group/turn-diff-file-row"]) {
+  background: var(--ew-card) !important;
+  border-color: var(--ew-line) !important;
+}
+
+/* Link/web preview cards were another editor-like surface excluded from the
+ * scoped pass. Keep them on the same scene-aware card palette instead of a
+ * white native card with white labels in night mode. */
+[data-ew-shell]
+  :is([data-popcorn-embedded-content], [data-markdown-link-preview],
+      [data-link-preview], [data-url-preview]) {
+  background: var(--ew-card) !important;
+  border-color: var(--ew-line) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+  text-shadow: none !important;
+}
+[data-ew-shell]
+  :is([data-popcorn-embedded-content], [data-markdown-link-preview],
+      [data-link-preview], [data-url-preview]) * {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+  text-shadow: none !important;
+}
+[data-ew-shell]
+  :is([data-popcorn-embedded-content], [data-markdown-link-preview],
+      [data-link-preview], [data-url-preview])
+  :is([class*="bg-surface"], [class*="bg-white"], [class*="bg-gray"],
+      [class*="bg-token"], [class*="bg-background"]) {
+  background: transparent !important;
+}
+[data-ew-shell]
+  :is([data-popcorn-embedded-content], [data-markdown-link-preview],
+      [data-link-preview], [data-url-preview])
+  :is(button, [role="button"], a) {
+  background: color-mix(in srgb, var(--ew-card) 88%, transparent) !important;
+  border-color: var(--ew-line) !important;
+  color: var(--ew-ink) !important;
+}
+
+/* Thinking/activity and the right summary rail often use a new anonymous
+ * text wrapper. Re-apply the scene foreground to text descendants rather
+ * than relying only on the older data-* leaf markers. */
+[data-ew-shell]
+  :is([data-thinking], [data-shimmer-visibility-root], [data-turn-activity-window],
+      [data-testid="turn-subagent-calls"], [data-thread-summary-card-host],
+      [data-summary-panel-variant], [data-app-shell-focus-area="right-panel"])
+  :is(.text-default, .text-secondary, .text-tertiary, .text-emphasis,
+      [class*="text-codex-description"], [class~="text-fade-truncate"],
+      [data-activity-title], [data-activity-text-slot], [data-activity-inline],
+      [data-activity-row], [data-slot^="thread-summary-panel-item"],
+      span, p, li, button, [role="button"], a) {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: 0 1px 3px var(--ew-glow) !important;
+}
+[data-ew-shell]
+  :is([data-thinking], [data-shimmer-visibility-root], [data-turn-activity-window],
+      [data-testid="turn-subagent-calls"], [data-thread-summary-card-host],
+      [data-summary-panel-variant], [data-app-shell-focus-area="right-panel"])
+  :is(.text-secondary, .text-tertiary, [class*="text-codex-description"],
+      [data-slot="thread-summary-panel-item-meta"]) {
+  color: var(--ew-soft) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+
+/* Night summary rail: remove the native white strips first, then put back a
+ * single low-alpha blue surface only on the actual summary controls. */
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant]) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant])
+  :is([class*="bg-surface"], [class*="bg-white"], [class*="bg-gray"],
+      [class*="bg-token"], [class*="bg-background"]) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant])
+  :is(button, [role="button"], [data-slot^="thread-summary-panel-item"],
+      [data-activity-row], [class*="summary-panel-item"], [class*="group/summary"]) {
+  background: var(--ew-summary-surface) !important;
+  border-color: color-mix(in srgb, var(--ew-line) 58%, transparent) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  [data-app-shell-focus-area="right-panel"] {
+  background: transparent !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  [data-app-shell-focus-area="right-panel"]
+  :is([class*="bg-surface"], [class*="bg-white"], [class*="bg-gray"],
+      [class*="bg-token"], [class*="bg-background"]) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  [data-app-shell-focus-area="right-panel"]
+  :is(button, [role="button"]) {
+  background: var(--ew-summary-surface) !important;
+  border-color: var(--ew-line) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant],
+      [data-app-shell-focus-area="right-panel"])
+  :is([class*="bg-white"], [class*="bg-surface"], [class*="bg-gray"],
+      [class*="bg-token"], [class*="bg-background"],
+      [style*="background-color"], [style*="background:"]) {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant],
+      [data-app-shell-focus-area="right-panel"])::before,
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant],
+      [data-app-shell-focus-area="right-panel"])::after {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant],
+      [data-app-shell-focus-area="right-panel"])
+  :is([data-slot^="thread-summary-panel-item"], [data-activity-row],
+      [class*="summary-panel-item"], [class*="group/summary"],
+      button, [role="button"]) {
+  background: var(--ew-summary-surface) !important;
+  border-color: color-mix(in srgb, var(--ew-line) 52%, transparent) !important;
+  box-shadow: none !important;
+}
+
+/* File/link viewer surfaces: the native preview toolbar may be mounted in a
+ * newer wrapper without data-popcorn-header-surface. Keep all known viewer
+ * wrappers on the same dark translucent palette. */
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-popcorn-header-surface], [data-viewer-header-item],
+      [data-image-preview-toolbar], [data-viewer-placement],
+      [data-popcorn-embedded-content], [data-markdown-image-gallery],
+      [data-image-viewer-canvas]) {
+  background: transparent !important;
+  border-color: var(--ew-line) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-popcorn-header-surface], [data-viewer-header-item],
+      [data-image-preview-toolbar], [data-viewer-placement],
+      [data-popcorn-embedded-content], [data-markdown-image-gallery],
+      [data-image-viewer-canvas])
+  :is([class*="bg-surface"], [class*="bg-white"], [class*="bg-gray"],
+      [class*="bg-token"], [class*="bg-background"]) {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-popcorn-header-surface], [data-viewer-header-item],
+      [data-image-preview-toolbar], [data-viewer-placement],
+      [data-popcorn-embedded-content], [data-markdown-image-gallery],
+      [data-image-viewer-canvas])
+  :is(button, [role="button"], a) {
+  background: var(--ew-summary-surface) !important;
+  border-color: var(--ew-line) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-app-shell-page-surface], [data-app-shell-main-surface])
+  :is([class*="bg-surface"], [class*="bg-white"], [class*="bg-gray"],
+      [class*="bg-token"], [class*="bg-background"]) {
+  background: transparent !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  [data-app-shell-page-surface]
+  :is(button, [role="button"]) {
+  background: var(--ew-summary-surface) !important;
+  border-color: var(--ew-line) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+}
+
+/* The current Codex summary build inserts its white separators as anonymous
+ * block paint layers, not as the older `bg-*` utility classes.  Clear those
+ * layers only inside the night summary rail; the actual buttons/summary rows
+ * are restored immediately below so the text still has a readable bed. */
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant],
+      [data-app-shell-focus-area="right-panel"])
+  :where(div, section, aside, header, footer, nav, hr) {
   background-color: transparent !important;
   background-image: none !important;
-  background: transparent !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
   box-shadow: none !important;
-  filter: none !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant],
+      [data-app-shell-focus-area="right-panel"])
+  :where(div, section, aside, header, footer, nav, hr)::before,
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant],
+      [data-app-shell-focus-area="right-panel"])
+  :where(div, section, aside, header, footer, nav, hr)::after {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-thread-summary-card-host], [data-summary-panel-variant],
+      [data-app-shell-focus-area="right-panel"])
+  :is([data-slot^="thread-summary-panel-item"], [data-activity-row],
+      [class*="summary-panel-item"], [class*="group/summary"],
+      button, [role="button"]) {
+  background: var(--ew-summary-surface) !important;
+  background-image: none !important;
+  border-color: color-mix(in srgb, var(--ew-line) 52%, transparent) !important;
+  box-shadow: none !important;
 }
 
-/* Some Codex builds do not put a data marker on the inner page-header
- * surface.  Match only the translucent header utility classes, not ordinary
- * message cards, so the white strip above the conversation disappears while
- * dialogs and editors retain their own surfaces. */
+/* Header controls: some builds give the More/overflow button a light native
+ * fill even while the surrounding scene is dark. Force its label and glyph
+ * to use the scene foreground. */
+[data-ew-shell]
+  :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
+      [data-app-shell-inline-titlebar], [data-app-shell-header-toolbar],
+      [data-app-shell-page-header], [data-app-shell-titlebar-strip],
+      [aria-label*="more" i], [title*="more" i], [aria-label*="更多"])
+  :is(button, [role="button"], a),
+[data-ew-shell]
+  :is([aria-label*="more" i], [title*="more" i], [aria-label*="更多"]) {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+}
+[data-ew-shell]
+  :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
+      [data-app-shell-inline-titlebar], [data-app-shell-header-toolbar],
+      [data-app-shell-page-header], [data-app-shell-titlebar-strip],
+      [aria-label*="more" i], [title*="more" i], [aria-label*="更多"])
+  :is(button, [role="button"], a) :is(svg, svg *) {
+  color: var(--ew-ink) !important;
+}
+[data-ew-shell]
+  :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
+      [data-app-shell-inline-titlebar], [data-app-shell-header-toolbar],
+      [data-app-shell-page-header], [data-app-shell-titlebar-strip],
+      [aria-label*="more" i], [title*="more" i], [aria-label*="更多"])
+  :is(button, [role="button"], a) svg [stroke]:not([stroke="none"]) {
+  stroke: currentColor !important;
+}
+[data-ew-shell]
+  :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
+      [data-app-shell-inline-titlebar], [data-app-shell-header-toolbar],
+      [data-app-shell-page-header], [data-app-shell-titlebar-strip],
+      [aria-label*="more" i], [title*="more" i], [aria-label*="更多"])
+  :is(button, [role="button"], a) svg [fill]:not([fill="none"]) {
+  fill: currentColor !important;
+}
+[data-ew-shell]
+  :is([data-app-shell-header-slot], [data-app-shell-tab-row], [data-ew-top-clear])
+  :is(button, [role="button"], a) {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+}
+[data-ew-shell]
+  :is([data-app-shell-header-slot], [data-app-shell-tab-row], [data-ew-top-clear])
+  :is(button, [role="button"], a) :is(svg, svg *) {
+  color: var(--ew-ink) !important;
+}
+[data-ew-shell]
+  :is([data-app-shell-header-slot], [data-app-shell-tab-row], [data-ew-top-clear])
+  :is(button, [role="button"], a) svg [stroke]:not([stroke="none"]) {
+  stroke: currentColor !important;
+}
+[data-ew-shell]
+  :is([data-app-shell-header-slot], [data-app-shell-tab-row], [data-ew-top-clear])
+  :is(button, [role="button"], a) svg [fill]:not([fill="none"]) {
+  fill: currentColor !important;
+}
+
+/* Composer submit control: the native primary button is dark in daytime and
+ * light in night mode. Its arrow must use the opposite foreground in each
+ * case; otherwise the icon disappears into the circular button. */
+[data-ew-shell] [data-composer-surface-variant]
+  :is(button[type="submit"], button[class*="bg-primary"], button[class*="bg-accent"],
+      [data-testid*="submit" i], [data-testid*="send" i],
+      [aria-label*="send" i], [aria-label*="提交"], [aria-label*="发送"]) {
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+}
+[data-ew-shell] [data-composer-surface-variant]
+  :is(button[type="submit"], button[class*="bg-primary"], button[class*="bg-accent"],
+      [data-testid*="submit" i], [data-testid*="send" i],
+      [aria-label*="send" i], [aria-label*="提交"], [aria-label*="发送"])
+  :is(svg, svg *) {
+  color: #ffffff !important;
+}
+[data-ew-shell] [data-composer-surface-variant]
+  :is(button[type="submit"], button[class*="bg-primary"], button[class*="bg-accent"],
+      [data-testid*="submit" i], [data-testid*="send" i],
+      [aria-label*="send" i], [aria-label*="提交"], [aria-label*="发送"])
+  svg [stroke]:not([stroke="none"]) {
+  stroke: currentColor !important;
+}
+[data-ew-shell] [data-composer-surface-variant]
+  :is(button[type="submit"], button[class*="bg-primary"], button[class*="bg-accent"],
+      [data-testid*="submit" i], [data-testid*="send" i],
+      [aria-label*="send" i], [aria-label*="提交"], [aria-label*="发送"])
+  svg [fill]:not([fill="none"]) {
+  fill: currentColor !important;
+}
+[data-ew-shell][data-ew-scene="night"] [data-composer-surface-variant]
+  :is(button[type="submit"], button[class*="bg-primary"], button[class*="bg-accent"],
+      [data-testid*="submit" i], [data-testid*="send" i],
+      [aria-label*="send" i], [aria-label*="提交"], [aria-label*="发送"]) {
+  color: #0b1224 !important;
+  -webkit-text-fill-color: #0b1224 !important;
+}
+[data-ew-shell][data-ew-scene="night"] [data-composer-surface-variant]
+  :is(button[type="submit"], button[class*="bg-primary"], button[class*="bg-accent"],
+      [data-testid*="submit" i], [data-testid*="send" i],
+      [aria-label*="send" i], [aria-label*="提交"], [aria-label*="发送"])
+  :is(svg, svg *) {
+  color: #0b1224 !important;
+}
+
+/* The stop control is shown in the same corner as submit while a response is
+ * running. Native builds sometimes give its square glyph the same dark fill
+ * as the circular button, so keep this control deliberately high-contrast in
+ * every artwork scene. */
 [data-ew-shell] :is(
-    [class*="bg-surface/80"],
-    [class*="bg-surface\\/80"],
-    [class*="backdrop-blur-xl"]
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
   ) {
-  background-color: transparent !important;
-  background-image: none !important;
-  background: transparent !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  box-shadow: none !important;
-  filter: none !important;
+  background: #1d2a3d !important;
+  border: 1px solid rgb(255 255 255 / 36%) !important;
+  color: #ffffff !important;
+  -webkit-text-fill-color: #ffffff !important;
+  width: 34px !important;
+  min-width: 34px !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  padding: 0 !important;
+  border-radius: 50% !important;
+  display: grid !important;
+  place-items: center !important;
+  line-height: 1 !important;
+  opacity: 1 !important;
+  position: relative !important;
+  isolation: isolate !important;
+  transform: none !important;
+  overflow: hidden !important;
+  box-shadow: 0 2px 9px rgb(7 17 44 / 32%), inset 0 0 0 1px rgb(255 255 255 / 10%) !important;
 }
-[data-ew-shell] :is([data-app-shell-titlebar], [data-app-shell-main-titlebar],
-    [data-app-shell-inline-titlebar], [data-app-shell-page-header],
-    [data-app-shell-header-toolbar], [data-app-shell-header-slot],
-    [data-app-shell-titlebar-strip]) :is(
-      [data-app-shell-surface-backing], [class*="backdrop"], [class*="bg-surface"],
-      [class*="surface"], [class*="shadow"], [style*="backdrop-filter"]
-    ) {
-  background: transparent !important;
-  background-image: none !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  box-shadow: none !important;
-  filter: none !important;
+[data-ew-shell] :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  )::before {
+  /* Fallback glyph: some Codex builds render the stop SVG with an inline
+   * dark fill that ignores inherited color.  This keeps the day button
+   * visibly actionable even when that native glyph is missing or hidden. */
+  content: "" !important;
+  display: block !important;
+  position: absolute !important;
+  z-index: 3 !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: 10px !important;
+  height: 10px !important;
+  margin: 0 !important;
+  transform: translate(-50%, -50%) !important;
+  background: #ffffff !important;
+  border: 1px solid rgb(255 255 255 / 96%) !important;
+  border-radius: 2px !important;
+  box-shadow: 0 0 0 1px rgb(7 17 44 / 28%), 0 1px 2px rgb(0 0 0 / 32%) !important;
+  pointer-events: none !important;
+}
+[data-ew-shell] :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  ) :is(svg, svg *) {
+  color: #ffffff !important;
+}
+[data-ew-shell] :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  ) svg {
+  width: 12px !important;
+  height: 12px !important;
+  display: block !important;
+  flex: none !important;
+  transform: none !important;
+}
+[data-ew-shell] :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  ) svg [stroke]:not([stroke="none"]) {
+  stroke: currentColor !important;
+}
+[data-ew-shell] :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  ) svg [fill]:not([fill="none"]) {
+  fill: currentColor !important;
+}
+[data-ew-shell][data-ew-scene="dusk"] :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  ) {
+  background: #562b39 !important;
+}
+[data-ew-shell]:is([data-ew-scene="night"], [data-ew-interface-theme="dark"]) :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  ) {
+  background: #e9f2ff !important;
+  border-color: rgb(7 18 43 / 38%) !important;
+  color: #0b1224 !important;
+  -webkit-text-fill-color: #0b1224 !important;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 32%), inset 0 0 0 1px rgb(255 255 255 / 46%) !important;
+}
+[data-ew-shell]:is([data-ew-scene="night"], [data-ew-interface-theme="dark"]) :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  ) :is(svg, svg *) {
+  color: #0b1224 !important;
+}
+[data-ew-shell]:is([data-ew-scene="night"], [data-ew-interface-theme="dark"]) :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  ) svg [stroke]:not([stroke="none"]) {
+  stroke: currentColor !important;
+}
+[data-ew-shell]:is([data-ew-scene="night"], [data-ew-interface-theme="dark"]) :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  ) svg [fill]:not([fill="none"]) {
+  fill: currentColor !important;
+}
+[data-ew-shell]:is([data-ew-scene="night"], [data-ew-interface-theme="dark"]) :is(
+    [data-testid="stop-button"], [data-testid="stop-generation"],
+    button[aria-label*="stop" i], button[aria-label*="停止"]
+  )::before {
+  background: #0b1224 !important;
+  border-color: #0b1224 !important;
+  box-shadow: 0 0 0 1px rgb(233 242 255 / 44%), 0 1px 2px rgb(0 0 0 / 34%) !important;
 }
 
-[data-ew-pane] :is([data-app-shell-pane-content-viewport], [data-app-shell-active-page="true"],
-    [data-turn-key], [data-thread-scroll-footer]),
-[data-ew-pane] :is(.bg-surface,.bg-token-main-surface-primary):has([data-turn-key], [data-composer-input]) {
+/* Night left rail/readability pass.  The project navigator has a nested
+ * native surface in some Codex builds; that nested surface becomes a black
+ * frame over the wallpaper.  Keep the single outer rail, but let its inner
+ * project container use the same transparent base as the scene. */
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-app-shell-page-sidebar], [data-sidebar-navigation-root],
+      #app-shell-sidebar, .app-shell-left-panel) {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar],
+      [data-sidebar-navigation-root], #app-shell-sidebar, .app-shell-left-panel)
+  :is([class*="bg-white"], [class*="bg-surface"], [class*="bg-gray"],
+      [class*="bg-token"], [class*="bg-background"], [style*="background-color"],
+      [style*="background:"]) {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+}
+
+/* Left-side previews/cards must not fall back to a white native card with
+ * near-white labels.  Cover both semantic markers and the class-based
+ * preview names used by older/newer desktop builds. */
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar],
+      [data-sidebar-navigation-root], #app-shell-sidebar, .app-shell-left-panel)
+  :is([data-preview], [data-link-preview], [data-url-preview],
+      [data-markdown-link-preview], [data-popcorn-embedded-content],
+      [class*="preview" i], [class*="Preview"]) {
+  background: color-mix(in srgb, var(--ew-card) 86%, transparent) !important;
+  background-image: none !important;
+  border: 1px solid var(--ew-line) !important;
+  box-shadow: 0 5px 18px rgb(0 7 24 / 22%) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+  text-shadow: none !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar],
+      [data-sidebar-navigation-root], #app-shell-sidebar, .app-shell-left-panel)
+  :is([data-preview], [data-link-preview], [data-url-preview],
+      [data-markdown-link-preview], [data-popcorn-embedded-content],
+      [class*="preview" i], [class*="Preview"]) * {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+}
+
+/* Force navigation glyphs and the thinking/loading ring to a visible scene
+ * foreground.  Some builds set SVG stroke/border colors inline, bypassing
+ * the inherited text color. */
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar],
+      [data-sidebar-navigation-root], #app-shell-sidebar, .app-shell-left-panel,
+      [data-thinking], [data-shimmer-visibility-root], [data-turn-activity-window],
+      [data-testid*="thinking" i], [data-testid*="activity" i])
+  :is(svg, svg *) {
+  color: var(--ew-ink) !important;
+  stroke: currentColor !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar],
+      [data-sidebar-navigation-root], #app-shell-sidebar, .app-shell-left-panel,
+      [data-thinking], [data-shimmer-visibility-root], [data-turn-activity-window],
+      [data-testid*="thinking" i], [data-testid*="activity" i])
+  :is(svg [fill]:not([fill="none"])) {
+  fill: currentColor !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar],
+      [data-sidebar-navigation-root], #app-shell-sidebar, .app-shell-left-panel,
+      [data-thinking], [data-shimmer-visibility-root], [data-turn-activity-window],
+      [data-testid*="thinking" i], [data-testid*="activity" i])
+  :is([class*="animate-spin"], [class*="spinner" i], [class*="loading" i],
+      [role="progressbar"], [aria-busy="true"]) {
+  color: var(--ew-ink) !important;
   background-color: transparent !important;
+  border-color: color-mix(in srgb, var(--ew-ink) 42%, transparent) !important;
+  border-top-color: var(--ew-link) !important;
 }
-[data-ew-pane] [data-composer-surface-variant]:not([hidden]) {
-  background-color: color-mix(in srgb, var(--color-surface, Canvas) 88%, transparent) !important;
-  backdrop-filter: blur(18px);
-  box-shadow: 0 5px 24px #20294214, inset 0 0 0 1px #9f8ab633;
+
+/* Hover/attachment previews are often portalled outside the left rail, so
+ * the rail rules above cannot reach them.  In the night scene these portals
+ * were falling back to a white card with white text. */
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="tooltip"], [data-radix-popper-content-wrapper],
+      [data-floating-ui-portal], [data-popover-content], [data-hover-card],
+      [data-preview], [data-link-preview], [data-url-preview],
+      [data-markdown-link-preview]) {
+  background: color-mix(in srgb, var(--ew-card) 94%, transparent) !important;
+  background-image: none !important;
+  border: 1px solid var(--ew-line) !important;
+  box-shadow: 0 6px 22px rgb(0 7 24 / 32%) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+  text-shadow: none !important;
 }
-[data-ew-pane] [data-user-message-bubble] {
-  background-color: color-mix(in srgb, var(--color-surface, Canvas) 87%, #ab91d7) !important;
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="tooltip"], [data-radix-popper-content-wrapper],
+      [data-floating-ui-portal], [data-popover-content], [data-hover-card],
+      [data-preview], [data-link-preview], [data-url-preview],
+      [data-markdown-link-preview])
+  :is([class*="bg-white"], [class*="bg-surface"], [class*="bg-gray"],
+      [class*="bg-token"], [class*="bg-background"]) {
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
 }
-[data-ew-pane] [data-turn-key] :is(pre, [role=table]) {
-  background-color: color-mix(in srgb, var(--color-surface, Canvas) 95%, transparent);
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="tooltip"], [data-radix-popper-content-wrapper],
+      [data-floating-ui-portal], [data-popover-content], [data-hover-card],
+      [data-preview], [data-link-preview], [data-url-preview],
+      [data-markdown-link-preview])
+  :is(p, span, div, li, a, button, [role="button"], .text-default,
+      .text-secondary, .text-tertiary) {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+}
+
+/* Radix-style previews put the visible card one level below the portal and
+ * usually name it bg-primary/bg-popover rather than bg-white. */
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="tooltip"], [data-radix-popper-content-wrapper],
+      [data-floating-ui-portal], [data-popover-content], [data-hover-card],
+      [data-preview], [data-link-preview], [data-url-preview],
+      [data-markdown-link-preview])
+  :is([class*="bg-primary"], [class*="bg-popover"], [class*="bg-card"],
+      [class*="bg-muted"], [class*="bg-accent"], [style*="background-color"],
+      [style*="background:"]) {
+  background: color-mix(in srgb, var(--ew-card) 96%, transparent) !important;
+  background-image: none !important;
+  border-color: var(--ew-line) !important;
+  box-shadow: none !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="tooltip"], [data-radix-popper-content-wrapper],
+      [data-floating-ui-portal], [data-popover-content], [data-hover-card],
+      [data-preview], [data-link-preview], [data-url-preview],
+      [data-markdown-link-preview])
+  :where(div, section, header, footer, nav)::before,
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="tooltip"], [data-radix-popper-content-wrapper],
+      [data-floating-ui-portal], [data-popover-content], [data-hover-card],
+      [data-preview], [data-link-preview], [data-url-preview],
+      [data-markdown-link-preview])
+  :where(div, section, header, footer, nav)::after {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Top workspace/model selectors use a menu/listbox surface rather than a
+ * tooltip.  Keep the menu dark and make both the labels and the selected
+ * checkmark readable in the night scene. */
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="menu"], [role="listbox"], [role="dialog"][data-state="open"],
+      [data-radix-popper-content-wrapper] > *) {
+  background: color-mix(in srgb, var(--ew-card) 96%, transparent) !important;
+  background-image: none !important;
+  border: 1px solid var(--ew-line) !important;
+  box-shadow: 0 6px 22px rgb(0 7 24 / 32%) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: var(--ew-ink) !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="menu"], [role="listbox"], [role="dialog"][data-state="open"],
+      [data-radix-popper-content-wrapper] > *)
+  :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
+      [role="option"], [role="button"], button, a, span, p, div) {
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  text-shadow: none !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="menu"], [role="listbox"], [role="dialog"][data-state="open"],
+      [data-radix-popper-content-wrapper] > *)
+  :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
+      [role="option"], [role="button"], button, a):is(:hover, [data-highlighted="true"],
+      [aria-selected="true"], [data-state="checked"]) {
+  background: var(--ew-choice) !important;
+  color: var(--ew-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="menu"], [role="listbox"], [role="dialog"][data-state="open"],
+      [data-radix-popper-content-wrapper] > *)
+  :is(svg, svg *) {
+  color: var(--ew-ink) !important;
+  stroke: currentColor !important;
+}
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="menu"], [role="listbox"], [role="dialog"][data-state="open"],
+      [data-radix-popper-content-wrapper] > *)
+  :is(svg [fill]:not([fill="none"])) {
+  fill: currentColor !important;
 }

@@ -1,5 +1,5 @@
 .ew-root, .ew-root * { pointer-events: none !important; user-select: none; }
-.ew-root { position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: #cedbf0; }
+.ew-root { position: absolute; inset: 0; overflow: hidden; isolation: isolate; contain: paint; background: #cedbf0; }
 .ew-root .ew-art, .ew-root canvas { position: absolute; display: block; }
 .ew-root .ew-art > *, .ew-root .ew-effects, .ew-root .ew-wash {
   position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
@@ -22,8 +22,8 @@
 }
 .ew-root .ew-night {
   background:
-    radial-gradient(ellipse 35% 54% at 70% 28%, #8ea0ff0a, #1519513a),
-    linear-gradient(169deg, #071743f5, #253970ad 29%, #42397183 53%, #141943da);
+    radial-gradient(ellipse 35% 54% at 70% 28%, #8ea0ff08, #15195132),
+    linear-gradient(169deg, #091941ef, #273b73ac 29%, #443e7d80 53%, #131d48d2);
   mask-image: radial-gradient(ellipse 22% 49% at 69% 35%, #0008, #000e 79%, black);
 }
 .ew-root .ew-sun {
@@ -34,6 +34,24 @@
       transparent 55%, #fff9d635 58%, transparent 61%, #ffefbd1f 65%, transparent 67%);
   mask-image: radial-gradient(ellipse 55% 93% at 98% 6%, black, transparent);
 }
+/* Desktop only: the clock scene, not the native UI theme, determines the
+ * tint. Keep the right-hand artwork clear; text has its own local backing. */
+:host([data-scene]) {
+  --ew-wash: 250 252 255;
+  --ew-normal: .22;
+  --ew-film: .16;
+}
+:host([data-scene="dusk"]) { --ew-wash: 255 245 231; }
+:host([data-scene="night"]) { --ew-wash: 9 17 39; --ew-normal: .30; --ew-film: .26; }
+:host([data-scene][data-chat]) { --ew-normal: .36; }
+:host([data-scene]) .ew-wash {
+  background: linear-gradient(96deg, rgb(var(--ew-wash) / .84), rgb(var(--ew-wash)) 36%,
+    rgb(var(--ew-wash) / .82) 55%, rgb(var(--ew-wash) / .35) 70%, rgb(var(--ew-wash) / .56));
+  opacity: var(--ew-normal);
+  transition: opacity .45s;
+}
+:host([data-scene]) .ew-playing .ew-wash { opacity: var(--ew-film); }
+
 .ew-root.ew-reading .ew-wash {
   background: linear-gradient(90deg, #f7f7fcf5, #f9f9fde3 28%, #f6f7fc9e 48%, transparent 72%);
 }

@@ -18,7 +18,10 @@
   };
   window.ElainaWallpaper = {
     config: {
-      width, height, anchors, fps: 24, maxDpr: 1.5,
+      // Keep the background responsive while Codex is actively used.  The
+      // static 2x artwork remains unchanged; only the animated canvas is
+      // capped to one device pixel per CSS pixel.
+      width, height, anchors, fps: 24, maxDpr: 1.0,
       wind: { interval: [10, 19], duration: 3.6, strength: 1 },
       blink: { interval: [6.5, 11], close: 0.09, hold: 0.065, open: 0.135 },
       intensity: { hair: 1, cloth: 1, flowers: 1, breath: 1, pendant: 1,
