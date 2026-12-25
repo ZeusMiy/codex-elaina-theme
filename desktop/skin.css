@@ -131,6 +131,8 @@
   --ew-ink: #141d29;
   --ew-soft: #33465c;
   --ew-link: #064c7c;
+  --ew-action-bg: #2864c6;
+  --ew-action-ink: #fff;
   --ew-glow: rgb(255 255 255 / 85%);
   --ew-veil: rgb(248 251 255 / 55%);
   --ew-rail: rgb(240 247 255 / 48%);
@@ -155,6 +157,7 @@
   --ew-ink: #261b18;
   --ew-soft: #51372f;
   --ew-link: #843909;
+  --ew-action-bg: #843909;
   --ew-glow: rgb(255 248 235 / 86%);
   --ew-veil: rgb(255 244 229 / 58%);
   --ew-rail: rgb(255 239 220 / 54%);
@@ -169,6 +172,8 @@
   --ew-ink: #f5f8ff;
   --ew-soft: #d7e4fc;
   --ew-link: #9fe5ff;
+  --ew-action-bg: #e9f2ff;
+  --ew-action-ink: #0b1224;
   --ew-glow: rgb(0 7 24 / 85%);
   --ew-veil: rgb(9 18 43 / 49%);
   --ew-rail: rgb(9 18 41 / 48%);
@@ -197,6 +202,12 @@
   background: transparent !important;
   backdrop-filter: none !important;
   filter: none !important;
+}
+/* The page backing and the alternate tabbed workspace paint their own
+ * ::before fills. Keep the ::after outline and the pane's reading gradient. */
+[data-ew-shell] [data-app-shell-surface-backing]::before,
+[data-ew-shell] [data-app-shell-main-surface] > [class~="electron:before:bg-surface"]::before {
+  background: transparent !important;
 }
 [data-ew-shell] :is([data-ew-top-clear], [data-ew-right-clear], [data-app-shell-page-header],
     [data-app-shell-header-toolbar], [data-app-shell-titlebar], [data-app-shell-titlebar-strip]),
@@ -697,9 +708,12 @@
       [class*="bg-token"], [class*="bg-background"]) {
   background: transparent !important;
 }
+/* Leave the composer's Stop control on its own opaque surface. */
 [data-ew-shell][data-ew-scene="night"]
   [data-app-shell-page-surface]
-  :is(button, [role="button"]) {
+  :is(button, [role="button"]):not(:where([data-composer-surface-variant]
+    :is(.bg-neutral-solid, [data-testid="stop-button"], [data-testid="stop-generation"],
+        [aria-label*="stop" i], [aria-label*="停止"]))) {
   background: var(--ew-summary-surface) !important;
   border-color: var(--ew-line) !important;
   color: var(--ew-ink) !important;
@@ -741,6 +755,35 @@
   background-image: none !important;
   border-color: color-mix(in srgb, var(--ew-line) 52%, transparent) !important;
   box-shadow: none !important;
+}
+
+/* A plain-text fence has its own native theme. In activity rows the ink
+ * follows the wallpaper, but the surface and sticky header stay native.
+ * Pair them locally, leaving language-specific syntax palettes alone. */
+@media screen {
+  [data-ew-shell]:is([data-ew-scene="night"], [data-ew-interface-theme="dark"])
+    :is([data-turn-key], [data-turn-transcript], [data-turn-response], [data-markdown-text-style="assistant-message"])
+    [data-code-block]:is(:not([data-language]), [data-language=""],
+        [data-language="plaintext" i], [data-language="text" i], [data-language="txt" i]) {
+    border-color: var(--ew-line) !important;
+
+    /* Opaque so scrolling lines cannot show through the pinned controls. */
+    &, & > [data-markdown-copy="exclude"] {
+      background: rgb(from var(--ew-card) r g b / 1) !important;
+    }
+    &, & > [data-markdown-copy="exclude"], & > [data-markdown-copy="exclude"] :is(span, button, svg),
+    & [data-code-block-source], & [data-code-block-source] :is(pre, code, span) {
+      color: var(--ew-ink) !important;
+      -webkit-text-fill-color: currentColor !important;
+      text-shadow: none !important;
+    }
+    & [data-code-block-controls] button {
+      background: var(--ew-bubble) !important;
+    }
+    & [data-code-block-controls] button:is(:hover, :focus-visible) {
+      background: var(--ew-choice) !important;
+    }
+  }
 }
 
 /* Header controls: some builds give the More/overflow button a light native
@@ -847,6 +890,19 @@
       [aria-label*="send" i], [aria-label*="提交"], [aria-label*="发送"])
   :is(svg, svg *) {
   color: #0b1224 !important;
+}
+
+/* Typing during a reply replaces Stop with Steer or Queue. They use
+ * type="button" and localized labels, but share Send's primary surface. */
+[data-ew-shell][data-ew-scene] [data-composer-surface-variant]
+  button.bg-composer-primary:not(:where([data-composer-voice-start])) {
+  background-color: var(--ew-action-bg) !important;
+  color: var(--ew-action-ink) !important;
+  -webkit-text-fill-color: currentColor !important;
+  & :is(svg, svg *) { color: var(--ew-action-ink) !important; }
+  &:enabled:not([aria-disabled="true"]):hover {
+    background-color: color-mix(in srgb, var(--ew-action-bg) 92%, var(--ew-action-ink)) !important;
+  }
 }
 
 /* The stop control is shown in the same corner as submit while a response is
@@ -995,6 +1051,14 @@
   border-color: transparent !important;
 }
 
+/* The full-width greeting uses a "pending-home-preview" visibility utility.
+ * Keep it out of the preview-card rules and put contrast on the text only. */
+[data-ew-shell][data-ew-scene="night"] [class*="pending-home-preview"]
+  [data-feature="game-source"] {
+  color: var(--ew-ink) !important;
+  text-shadow: 0 1px 3px var(--ew-glow), 0 2px 10px var(--ew-glow);
+}
+
 /* Left-side previews/cards must not fall back to a white native card with
  * near-white labels.  Cover both semantic markers and the class-based
  * preview names used by older/newer desktop builds. */
@@ -1003,7 +1067,7 @@
       [data-sidebar-navigation-root], #app-shell-sidebar, .app-shell-left-panel)
   :is([data-preview], [data-link-preview], [data-url-preview],
       [data-markdown-link-preview], [data-popcorn-embedded-content],
-      [class*="preview" i], [class*="Preview"]) {
+      [class*="preview" i]:not(:where([class*="pending-home-preview" i]))) {
   background: color-mix(in srgb, var(--ew-card) 86%, transparent) !important;
   background-image: none !important;
   border: 1px solid var(--ew-line) !important;
@@ -1017,7 +1081,7 @@
       [data-sidebar-navigation-root], #app-shell-sidebar, .app-shell-left-panel)
   :is([data-preview], [data-link-preview], [data-url-preview],
       [data-markdown-link-preview], [data-popcorn-embedded-content],
-      [class*="preview" i], [class*="Preview"]) * {
+      [class*="preview" i]:not(:where([class*="pending-home-preview" i]))) * {
   color: var(--ew-ink) !important;
   -webkit-text-fill-color: currentColor !important;
   text-shadow: none !important;
@@ -1025,13 +1089,14 @@
 
 /* Force navigation glyphs and the thinking/loading ring to a visible scene
  * foreground.  Some builds set SVG stroke/border colors inline, bypassing
- * the inherited text color. */
+ * the inherited text color. The page sidebar can also wrap the composer,
+ * whose primary button already owns its foreground and stroke. */
 [data-ew-shell][data-ew-scene="night"]
   :is([data-app-shell-leading-sidebar], [data-app-shell-page-sidebar],
       [data-sidebar-navigation-root], #app-shell-sidebar, .app-shell-left-panel,
       [data-thinking], [data-shimmer-visibility-root], [data-turn-activity-window],
       [data-testid*="thinking" i], [data-testid*="activity" i])
-  :is(svg, svg *) {
+  :is(svg, svg *):not(:where(.bg-composer-primary *)) {
   color: var(--ew-ink) !important;
   stroke: currentColor !important;
 }
@@ -1128,11 +1193,35 @@
   box-shadow: none !important;
 }
 
-/* Top workspace/model selectors use a menu/listbox surface rather than a
- * tooltip.  Keep the menu dark and make both the labels and the selected
- * checkmark readable in the night scene. */
+/* The image dialog has its own full-screen backdrop. Its controls are
+ * siblings of the dismiss area, including the separate zoom pill. */
 [data-ew-shell][data-ew-scene="night"]
-  :is([role="menu"], [role="listbox"], [role="dialog"][data-state="open"],
+  [role="dialog"]:has([data-testid="image-preview-dismiss-area"])
+  .rounded-full:is(.bg-surface-elevated-secondary, [class~="bg-surface-elevated-secondary/95"]) {
+  background: var(--ew-bubble) !important;
+  box-shadow: inset 0 0 0 1px var(--ew-line), 0 3px 12px rgb(0 7 24 / 28%);
+  &, & :is(button, span, .tabular-nums, svg) {
+    color: var(--ew-ink) !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  & button { background: transparent !important; }
+  &:is(button, a):hover, & button:hover {
+    background: color-mix(in srgb, var(--ew-bubble) 80%, var(--ew-ink)) !important;
+  }
+  &:is(button, a):focus-visible, & button:focus-visible {
+    outline: 2px solid var(--ew-link);
+    outline-offset: 2px;
+  }
+  &:is(:disabled, [aria-disabled="true"]), & button:is(:disabled, [aria-disabled="true"]) {
+    opacity: .55;
+    cursor: not-allowed;
+  }
+}
+
+/* Keep menu colors and forced SVG strokes out of the image dialog. */
+[data-ew-shell][data-ew-scene="night"]
+  :is([role="menu"], [role="listbox"],
+      [role="dialog"][data-state="open"]:not(:where(:has([data-testid="image-preview-dismiss-area"]))),
       [data-radix-popper-content-wrapper] > *) {
   background: color-mix(in srgb, var(--ew-card) 96%, transparent) !important;
   background-image: none !important;
@@ -1140,36 +1229,24 @@
   box-shadow: 0 6px 22px rgb(0 7 24 / 32%) !important;
   color: var(--ew-ink) !important;
   -webkit-text-fill-color: var(--ew-ink) !important;
-}
-[data-ew-shell][data-ew-scene="night"]
-  :is([role="menu"], [role="listbox"], [role="dialog"][data-state="open"],
-      [data-radix-popper-content-wrapper] > *)
-  :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
+  & :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
       [role="option"], [role="button"], button, a, span, p, div) {
-  color: var(--ew-ink) !important;
-  -webkit-text-fill-color: currentColor !important;
-  text-shadow: none !important;
-}
-[data-ew-shell][data-ew-scene="night"]
-  :is([role="menu"], [role="listbox"], [role="dialog"][data-state="open"],
-      [data-radix-popper-content-wrapper] > *)
-  :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
+    color: var(--ew-ink) !important;
+    -webkit-text-fill-color: currentColor !important;
+    text-shadow: none !important;
+  }
+  & :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
       [role="option"], [role="button"], button, a):is(:hover, [data-highlighted="true"],
       [aria-selected="true"], [data-state="checked"]) {
-  background: var(--ew-choice) !important;
-  color: var(--ew-ink) !important;
-  -webkit-text-fill-color: currentColor !important;
-}
-[data-ew-shell][data-ew-scene="night"]
-  :is([role="menu"], [role="listbox"], [role="dialog"][data-state="open"],
-      [data-radix-popper-content-wrapper] > *)
-  :is(svg, svg *) {
-  color: var(--ew-ink) !important;
-  stroke: currentColor !important;
-}
-[data-ew-shell][data-ew-scene="night"]
-  :is([role="menu"], [role="listbox"], [role="dialog"][data-state="open"],
-      [data-radix-popper-content-wrapper] > *)
-  :is(svg [fill]:not([fill="none"])) {
-  fill: currentColor !important;
+    background: var(--ew-choice) !important;
+    color: var(--ew-ink) !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
+  & :is(svg, svg *) {
+    color: var(--ew-ink) !important;
+    stroke: currentColor !important;
+  }
+  & svg [fill]:not([fill="none"]) {
+    fill: currentColor !important;
+  }
 }

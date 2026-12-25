@@ -1,6 +1,6 @@
 'use strict';
 // Chromium's parent/child pipe only. No listening port or attachment to
-// existing desktops. Only replies to our own requests leave this adapter.
+// existing desktops. Forward only a reload signal for the selected window.
 const { spawn } = require('node:child_process');
 const { StringDecoder } = require('node:string_decoder');
 function openPipe(exe, args, onTestEvent) {
@@ -13,8 +13,10 @@ function openPipe(exe, args, onTestEvent) {
   const decoder = new StringDecoder('utf8');
   let rest = '', serial = 0, closed = false;
   const requests = new Map();
+  const loads = new Map();
   function close() {
     closed = true;
+    loads.clear();
     for (const request of requests.values()) request.reject(Error('pipe closed'));
     requests.clear();
   }
@@ -31,6 +33,8 @@ function openPipe(exe, args, onTestEvent) {
       let msg;
       try { msg = JSON.parse(str); } catch { continue; }
       if (!msg.id && onTestEvent && args.includes('--headless=new')) onTestEvent(msg);
+      if (msg.method === 'Page.loadEventFired') loads.get(msg.sessionId)?.();
+      if (msg.method === 'Target.detachedFromTarget') loads.delete(msg.params.sessionId);
       const task = requests.get(msg.id);
       if (!task) continue;
       requests.delete(msg.id);
@@ -53,6 +57,10 @@ function openPipe(exe, args, onTestEvent) {
       send.write(JSON.stringify({ id, method, params, sessionId }) + '\0');
     });
   }
-  return { child, call, get closed() { return closed; } };
+  function onLoad(id, listener) {
+    loads.set(id, listener);
+    return () => loads.delete(id);
+  }
+  return { child, call, onLoad, get closed() { return closed; } };
 }
 module.exports = { openPipe };

@@ -16,6 +16,10 @@
     return !node.closest('[hidden],[inert],[data-app-shell-active-page="false"],[aria-hidden="true"]') &&
       node.getClientRects().length > 0;
   }
+  function activePane(el) {
+    return visible(el) && (!el.querySelector('[data-app-shell-active-page]') ||
+      !!el.querySelector('[data-app-shell-active-page="true"]'));
+  }
   function selectPane() {
     const input = Array.from(document.querySelectorAll(inputSelector)).find(el => el.closest(paneSelector) && visible(el));
     if (input) return input.closest(paneSelector);
@@ -23,8 +27,7 @@
     // Codex routes render the main surface before the composer (or use a
     // contenteditable without the data marker), while the visible workspace
     // and its sidebars are already ready for the theme.
-    const panes = Array.from(document.querySelectorAll(paneSelector)).filter(el => visible(el) &&
-      (!el.querySelector('[data-app-shell-active-page]') || el.querySelector('[data-app-shell-active-page="true"]')));
+    const panes = Array.from(document.querySelectorAll(paneSelector)).filter(activePane);
     return panes.find(el => el.matches('main[data-app-shell-main-surface]')) || panes[0];
   }
   function selectShell(next) {
@@ -80,8 +83,8 @@
     const controls = new AbortController();
     const opt = { signal: controls.signal };
     const style = document.createElement('style');
+    style.setAttribute('data-ew-installed', '');
     style.textContent = skinCSS;
-    document.head.append(style);
     const host = document.createElement('div');
     host.id = 'ew-wall';
     host.setAttribute('aria-hidden','true');
@@ -96,6 +99,7 @@
         host.toggleAttribute('data-video-error', failed);
       }
     });
+    document.head.append(style);
     let pane, shell, page, pending, cancelled = false, lastFinished, timer, disabled = false, destroyed = false;
     // Streaming turns can emit many small DOM mutations.  A 200 ms scan is
     // still quick enough for state changes, while avoiding needless global
@@ -181,8 +185,13 @@
       stopRailObservers(false);
       observedRails = next;
       if (!next.length) return;
+      // The first observation reports the initial size, not an animation.
+      // Pausing there would drop a preview key pressed just after showing.
+      const measured = new WeakSet();
       railGeometryObserver = new ResizeObserver(entries => {
-        if (entries.length) pauseForRailChange();
+        const changed = entries.some(entry => measured.has(entry.target));
+        for (const entry of entries) measured.add(entry.target);
+        if (changed) pauseForRailChange();
       });
       railStateObserver = new MutationObserver(records => {
         if (records.length) pauseForRailChange();
@@ -286,7 +295,7 @@
       // The main pane normally survives route changes.  Avoid a document-wide
       // querySelectorAll on every scan; fall back to discovery only when the
       // mounted pane was detached or became hidden.
-      const next = pane && pane.isConnected && visible(pane) ? pane : selectPane();
+      const next = pane && pane.isConnected && activePane(pane) ? pane : selectPane();
       if (!next && !pane) return;
       const nextShell = selectShell(next);
       if (next !== pane || nextShell !== shell || host.parentNode !== nextShell) {
@@ -383,7 +392,14 @@
       e.stopPropagation();
       if (key === 'KeyV' && pane) {
         if (host.hasAttribute('data-film')) wall.stopVideo();
-        else wall.complete({sound:true});
+        else {
+          if (railResumeTimer != null) {
+            clearTimeout(railResumeTimer);
+            railResumeTimer = null;
+            wall.resume();
+          }
+          wall.complete({sound:true});
+        }
         return;
       }
       if (key === 'KeyB') {

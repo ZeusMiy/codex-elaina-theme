@@ -6,7 +6,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const { setTimeout: sleep } = require('node:timers/promises');
 const { openPipe } = require('./pipe.cjs');
-const { desktopURL, attach, mount, source, resources } = require('./install.cjs');
+const { desktopURL, attach, mount, watchReload, source, resources } = require('./install.cjs');
 const check = process.argv[2] === '--check';
 function powershell(command) {
   return execFileSync(path.join(process.env.SystemRoot,'System32','WindowsPowerShell','v1.0','powershell.exe'),
@@ -49,11 +49,22 @@ async function main() {
     const { targetInfos } = await pipe.call('Target.getTargets');
     for (const target of targetInfos) {
       if (target.type !== 'page' || !desktopURL(target.url)) continue;
-      const session = await attach(pipe, target.targetId);
+      let session, watching = false;
       try {
+        session = await attach(pipe, target.targetId);
         const state = await mount(session.command);
-        if (state) return report(state);
-      } finally { await session.detach().catch(() => {}); }
+        if (state) {
+          try {
+            await watchReload(session, report);
+            watching = true;
+          } catch { /* The initial theme still works without reload events. */ }
+          return report(state);
+        }
+      } catch {
+        // The login screen may have just been replaced by the workspace.
+      } finally {
+        if (session && !watching) await session.detach().catch(() => {});
+      }
     }
     await sleep(850);
   }

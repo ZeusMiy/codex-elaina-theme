@@ -7,7 +7,7 @@ const { tmpdir } = require('node:os');
 const { setTimeout: sleep } = require('node:timers/promises');
 const assert = require('node:assert/strict');
 const { openPipe } = require('../desktop/pipe.cjs');
-const { attach, mount, desktopURL } = require('../desktop/install.cjs');
+const { attach, mount, watchReload, desktopURL } = require('../desktop/install.cjs');
 const { findBrowser } = require('../desktop/browser.cjs');
 const out = fs.mkdtempSync(path.join(tmpdir(),'elaina-final-'));
 const browser = findBrowser(process.argv[2]);
@@ -79,9 +79,10 @@ async function run() {
   await until('document.querySelector("[data-app-shell-main-pane]")');
   assert.equal(await mount(c),undefined,'production guard must reject local files');
   assert.equal(await mount(c,url),'mounted');
-  // The launcher detaches after installation; the theme must keep running.
+  // The original wallpaper must also work if the launcher detaches.
   await initial.detach();
-  c = (await attach(pipe,tab.targetId)).command;
+  const live = await attach(pipe,tab.targetId);
+  c = live.command;
   await js(`window.host=document.querySelector('#ew-wall');
     window.shell=document.querySelector('[data-ew-shell]');
     window.video=host.shadowRoot.querySelector('video');window.plays=0;video.addEventListener('play',()=>plays++);
@@ -91,7 +92,19 @@ async function run() {
   await sleep(550);
   assert.equal(await js('plays'),0);
   assert(await js('host.parentElement === document.body && shell === document.body && shell.hasAttribute("data-ew-shell")'));
-  assert(await js('getComputedStyle(document.querySelector("[data-app-shell-leading-sidebar]")).backdropFilter !== "none" && getComputedStyle(document.querySelector("[data-app-shell-focus-area=\\"right-panel\\"]")).backdropFilter !== "none"'));
+  // The desktop skin uses translucent sidebars without full-height blur.
+  for (const rail of ['[data-app-shell-leading-sidebar]', '[data-app-shell-focus-area="right-panel"]']) {
+    const [filter, color] = await js(`(() => {
+      const style = getComputedStyle(document.querySelector('${rail}'));
+      return [style.backdropFilter, style.backgroundColor];
+    })()`);
+    assert.equal(filter, 'none');
+    if (rail.includes('right-panel') && await js('shell.dataset.ewScene === "night"')) {
+      assert.equal(color, 'rgba(0, 0, 0, 0)');
+    } else {
+      assert.match(color, /^rgba\(.*?, 0\.\d+\)$/);
+    }
+  }
   assert.equal(await js('getComputedStyle(document.querySelector("[data-app-shell-titlebar]")).backdropFilter'), 'none');
   assert.equal(await js('getComputedStyle(document.querySelector("[data-app-shell-page-header]")).backdropFilter'), 'none');
   assert.equal(await js('getComputedStyle(document.querySelector("[data-app-shell-header-toolbar]")).backdropFilter'), 'none');
@@ -123,14 +136,34 @@ async function run() {
   await until('plays===3 && !video.paused');
   const shortcut = code => js('document.dispatchEvent(new KeyboardEvent("keydown",{altKey:true,shiftKey:true,code:"'+code+'"}))',true);
   await shortcut('KeyB');await until('!host.isConnected && video.paused');
+  assert.equal(await mount(c,url),'installed','a manually hidden wallpaper must stay hidden');
+  assert.equal(await js('document.querySelectorAll("#ew-wall").length'),0);
   await shortcut('KeyB');await until('host.isConnected');
-  await shortcut('KeyV');await until('plays===4 && !video.paused && !video.muted');
+  await shortcut('KeyV');
+  await until('plays===4 && !video.paused && !video.muted').catch(async err => {
+    console.error('Preview',await js('[plays,video.paused,video.muted,host.isConnected,host.hasAttribute("data-film"),video.error?.code]'));
+    throw err;
+  });
   await shortcut('KeyV');await until('video.paused');
   console.log('PASS detach, compact layout, Alt+Shift+B and Alt+Shift+V');
   await c('Emulation.setEmulatedMedia',{features:[{name:'prefers-reduced-motion',value:'reduce'}]});
   await js('turn.removeAttribute("data-turn-finishing");begin("still")');await sleep(350);await js('finish()');await sleep(800);
   assert.equal(await js('plays'),4);
   console.log('PASS private pipe, isolated world, old chat/cancel/switch suppressed, one-shot, reset, reduced motion');
+  const statuses = [];
+  const stopWatching = await watchReload(live, status => statuses.push(status), url);
+  await c('Page.reload');
+  await sleep(600);
+  await until('document.querySelector("#ew-wall")?.shadowRoot.querySelector("img")?.naturalWidth === 2688',10000);
+  await sleep(900);
+  assert.deepEqual(statuses,['mounted']);
+  assert.equal(await js('document.querySelectorAll("style[data-ew-installed]").length'),1);
+  assert.equal(await js('document.querySelectorAll("#ew-wall").length'),1);
+  await c('Page.navigate',{url:'about:blank'});
+  await sleep(1050);
+  assert.equal(await js('document.querySelectorAll("#ew-wall,style[data-ew-installed]").length'),0);
+  stopWatching();
+  console.log('PASS reload installs once, hidden stays hidden, off-target document skipped');
 }
 run().catch(err => { console.error(err); process.exitCode=1; }).finally(async()=>{
   await pipe.call('Browser.close').catch(()=>{});

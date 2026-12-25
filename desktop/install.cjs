@@ -20,7 +20,11 @@ function desktopURL(url) {
 async function attach(pipe, targetId) {
   const { sessionId } = await pipe.call('Target.attachToTarget', { targetId, flatten: true });
   const command = (method, params) => pipe.call(method, params, sessionId);
-  return { command, detach: () => pipe.call('Target.detachFromTarget', { sessionId }) };
+  return {
+    command,
+    onLoad: listener => pipe.onLoad(sessionId, listener),
+    detach: () => pipe.call('Target.detachFromTarget', { sessionId })
+  };
 }
 async function mount(command, testFile) {
   // The test harness can only use a local file, never a network URL.
@@ -33,14 +37,16 @@ async function mount(command, testFile) {
     'location.protocol === "app:" && location.host === "-"';
   const probe = await command('Runtime.evaluate', {
     contextId: executionContextId, returnByValue: true,
-    expression: `!!(${guard} && document.getElementById("root") &&
-      document.querySelector("[data-app-shell-frame], [data-app-shell-main-pane], [data-app-shell-main-surface]"))`
+    expression: `(${guard} && document.getElementById("root") &&
+      document.querySelector("[data-app-shell-frame], [data-app-shell-main-pane], [data-app-shell-main-surface]"))
+      ? (document.querySelector("style[data-ew-installed]") ? "installed" : "ready") : "pending"`
   });
-  if (probe.result.value !== true) return;
+  if (probe.result.value === 'installed') return 'installed';
+  if (probe.result.value !== 'ready') return;
   const init = await command('Runtime.callFunctionOn', {
     executionContextId, returnByValue: true, awaitPromise: true,
     functionDeclaration: `async function(png, mp4, wallpaperCSS, skinCSS) {
-      if (!(${guard}) || document.getElementById('ew-wall')) return;
+      if (!(${guard}) || document.querySelector('style[data-ew-installed], #ew-wall')) return;
       ${source()}
       function localURL(data, type) {
         const bytes = Uint8Array.fromBase64 ? Uint8Array.fromBase64(data)
@@ -55,4 +61,42 @@ async function mount(command, testFile) {
   if (init.exceptionDetails) throw Error('theme startup failed');
   return init.result.value;
 }
-module.exports = { desktopURL, attach, mount, source, resources };
+
+// Only the verified window is watched. A reload after sign-in replaces its
+// entire document, while ordinary chat navigation stays inside the old one.
+async function watchReload(session, report, testFile) {
+  let timer, busy = false, remaining = 0, generation = 0;
+  function schedule() {
+    clearTimeout(timer);
+    timer = setTimeout(retry, 600);
+    timer.unref();
+  }
+  async function retry() {
+    if (busy || !remaining) return;
+    busy = true;
+    const started = generation;
+    remaining--;
+    try {
+      const status = await mount(session.command, testFile);
+      if (status && started === generation) {
+        if (status !== 'installed') report(status);
+        remaining = 0;
+      }
+    } catch {
+      // Navigation can replace the execution context in the middle of a mount.
+    } finally {
+      busy = false;
+      if (remaining) schedule();
+    }
+  }
+  function reload() {
+    generation++;
+    remaining = 30;
+    if (!busy) schedule();
+  }
+  await session.command('Page.enable');
+  const off = session.onLoad(reload);
+  reload();
+  return () => { generation++; remaining = 0; clearTimeout(timer); off(); };
+}
+module.exports = { desktopURL, attach, mount, watchReload, source, resources };

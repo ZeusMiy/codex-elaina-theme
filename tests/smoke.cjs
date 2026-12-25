@@ -145,10 +145,15 @@ async function main() {
     }
     await mount.ready;
     mount.pause();
-    window.checkArm = (axis, sign) => {
+    window.checkArm = async (axis, sign) => {
       frame = poses.reduce((a,b) => sign*(a.pose[axis]-b.pose[axis]) > 0 ? a : b);
       grip = null;
       mount.resume();
+      // resume() schedules layout and the first paint on a later frame.
+      const deadline = performance.now() + 2000;
+      while (!grip && performance.now() < deadline) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      }
       mount.pause();
       if (!grip) throw Error('missing wand');
       return Math.hypot(grip.x-frame.pose.gx,grip.y-frame.pose.gy);
